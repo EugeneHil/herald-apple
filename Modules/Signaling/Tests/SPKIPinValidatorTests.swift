@@ -45,7 +45,7 @@ final class SPKIPinValidatorTests: XCTestCase {
         // The delegate glue fails closed for any challenge that is not the
         // pinned server's trust: a non-server-trust challenge is cancelled.
         let basicSpace = URLProtectionSpace(
-            host: "linko.example",
+            host: "herald.example",
             port: 443,
             protocol: NSURLProtectionSpaceHTTPS,
             realm: nil,

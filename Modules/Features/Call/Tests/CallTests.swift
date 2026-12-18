@@ -1,7 +1,7 @@
 // Call (Plan 4 Task 13 part 1, LNK-39): the view model binds the
 // coordinator's call and stats streams, the tray and incoming actions route
 // to the coordinator, and the stats overlay honors the Settings preference
-// (the io.github.eugenehil.linko.stats-overlay key through the defaults
+// (the io.github.eugenehil.herald.stats-overlay key through the defaults
 // seam). The plan's test_incoming_call_mac_window_shown is part 2 (LNK-36's
 // MacCallPresenter owns window presentation); the incoming surface is
 // tested here as its view's action routing.

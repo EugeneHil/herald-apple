@@ -1,5 +1,5 @@
 // CoreBridge (Plan 4 Task 1): the minimal Objective-C wrapper over the
-// linko-core envelope API (include/linko/envelope.hpp). This framework is
+// herald-core envelope API (include/herald/envelope.hpp). This framework is
 // the only Objective-C++ surface in the repo — the single Swift<->C++ seam
 // (spec 4.3). Every C++ error path returns an error value here; no C++
 // exception ever crosses the boundary.
@@ -32,7 +32,7 @@ NS_SWIFT_SENDABLE
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
-/// Protocol v1 envelope (spec 4.2) wrapping linko::Envelope. body stays raw
+/// Protocol v1 envelope (spec 4.2) wrapping herald::Envelope. body stays raw
 /// JSON in canonical form; the typed per-family accessors in LKMessages.h
 /// produce and consume it.
 NS_SWIFT_SENDABLE

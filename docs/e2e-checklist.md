@@ -5,7 +5,7 @@
 
 The app-side rows of the v0.1 acceptance scenario (design spec §10, items
 1–10), complementing the server-side page in
-`linko-server/docs/e2e-checklist.md` (items 1, 2, 7, 8, 9). Every row states
+`herald-server/docs/e2e-checklist.md` (items 1, 2, 7, 8, 9). Every row states
 what the operator does on the device, what they see, and what gets recorded
 (result + evidence: screenshot, noted value or timestamp). The scenario runs
 twice: a Simulator rehearsal for the chat items (1, 2, 7 — the Simulator has
@@ -16,8 +16,8 @@ back through `fix/LNK-<n>-…` branches before the release (Task 15).
 
 ## Item 1 - Setup
 
-Run: after `invite create` twice on the VPS (server-side rows), open Linko on
-each device, paste the `linko://join?…` invite link, register the Mac as
+Run: after `invite create` twice on the VPS (server-side rows), open Herald on
+each device, paste the `herald://join?…` invite link, register the Mac as
 `eugene` and the iPhone as `tatsiana`.
 
 - [ ] iPhone: the pasted invite link is accepted (paste-only in v0.1; QR
@@ -50,7 +50,7 @@ conversation; then open the iPhone app and the conversation.
 ## Item 3 - Call over cellular
 
 Run: in Settings turn the stats overlay on; put the iPhone on LTE with Wi-Fi
-off, Linko open in the foreground; from the Mac start a video call; answer on
+off, Herald open in the foreground; from the Mac start a video call; answer on
 the iPhone.
 
 - [ ] iPhone: the CallKit full-screen incoming call appears with
@@ -131,7 +131,7 @@ per-user quota); then open the iPhone app.
 
 ## Item 8 - Server failure mid-call
 
-Run: during a call the owner stops the `linko-server` service on the VPS
+Run: during a call the owner stops the `herald-server` service on the VPS
 (TURN keeps running); hang up from the call screen while the server is still
 down; optionally send one message on the Mac during the outage; the owner
 restarts the service.
@@ -151,7 +151,7 @@ restarts the service.
 ## Item 9 - Analytics
 
 Run: no device steps beyond ending each call through the UI; afterwards the
-owner runs `linko-server calls list` and `calls show <callId>` on the VPS
+owner runs `herald-server calls list` and `calls show <callId>` on the VPS
 (server-side rows).
 
 - [ ] Both calls of the session were ended through the app UI, so the stored
@@ -168,14 +168,14 @@ Run: walkthrough with the owner; no device steps.
 - [ ] The Tuist module graph matches the README module map (spec §4.3 rows
       plus the added `ServerAPI` module); the CI `macos` job uploads
       `tuist graph` as an artifact.
-- [ ] linko-apple CI is green on `develop`: `macos` job (iOS simulator +
+- [ ] herald-apple CI is green on `develop`: `macos` job (iOS simulator +
       macOS tests), coverage gate ≥ 80 % on logic targets, SwiftLint/
       SwiftFormat lint, design-token freshness check, gitleaks. Record the
       run links.
 - [ ] The README contains the architecture text diagram and the roadmap
       (PushKit, adaptation beyond the bitrate cap, H.264, Mac ↔ Mac e2e,
       QR onboarding, multi-device).
-- [ ] The generated `Tokens.swift` matches `linko-core`'s `tokens.json`
+- [ ] The generated `Tokens.swift` matches `herald-core`'s `tokens.json`
       (token freshness check green).
 
 ## Ambiguities in the spec (app side), resolved per the plan

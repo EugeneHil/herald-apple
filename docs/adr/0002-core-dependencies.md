@@ -1,15 +1,15 @@
-# ADR-0002: linko-core dependencies (GoogleTest, nlohmann/json)
+# ADR-0002: herald-core dependencies (GoogleTest, nlohmann/json)
 
 - Status: accepted
 - Date: 2026-11-14
 
 ## Context
 
-`linko-core` is the pure C++17 core shared by the Windows server and the Apple apps (design spec §4.2). It needs a JSON parser for the protocol envelopes and a test framework, and the same tree must build on macOS, Windows and (dev only) Linux via CMake presets without a platform package manager in the loop.
+`herald-core` is the pure C++17 core shared by the Windows server and the Apple apps (design spec §4.2). It needs a JSON parser for the protocol envelopes and a test framework, and the same tree must build on macOS, Windows and (dev only) Linux via CMake presets without a platform package manager in the loop.
 
 ## Decision
 
-Fetch both dependencies with CMake `FetchContent`, pinned to GitHub release tarballs (`URL` + `URL_HASH SHA256=...`) in `linko-core/cmake/Dependencies.cmake` (no vcpkg, no Swift Package Manager in this repo):
+Fetch both dependencies with CMake `FetchContent`, pinned to GitHub release tarballs (`URL` + `URL_HASH SHA256=...`) in `herald-core/cmake/Dependencies.cmake` (no vcpkg, no Swift Package Manager in this repo):
 
 - GoogleTest `v1.18.0` (latest stable release at the time of writing, verified on GitHub)
   - URL: `https://github.com/google/googletest/archive/refs/tags/v1.18.0.tar.gz`
@@ -20,7 +20,7 @@ Fetch both dependencies with CMake `FetchContent`, pinned to GitHub release tarb
 
 Both hashes were computed from the actual archives (`curl -L <url> | shasum -a 256`, cross-checked against a file download with `gzip -t`).
 
-Both are declared `EXCLUDE_FROM_ALL` and `SYSTEM`, so only what `linko_core` and its tests actually link against gets built, and the dependency headers never trip the repo's warnings-as-errors flags.
+Both are declared `EXCLUDE_FROM_ALL` and `SYSTEM`, so only what `herald_core` and its tests actually link against gets built, and the dependency headers never trip the repo's warnings-as-errors flags.
 
 ### Tarballs instead of git clones (2026-11-14 update)
 
@@ -35,4 +35,4 @@ The first version of this decision pinned `GIT_REPOSITORY`/`GIT_TAG` with `GIT_S
 - Upgrades go through a PR that changes the `URL` (new tag) and `URL_HASH` (new SHA256) plus a note in this ADR.
 - The first configure downloads the dependency archives, so it needs network access (HTTP to github.com; no git required); CI should cache the build tree.
 - GitHub's auto-generated release archives are byte-stable in practice but not contractually guaranteed; if GitHub ever regenerates an archive, configure fails loudly on the hash mismatch and the fix is to re-record the new SHA256 here and in `cmake/Dependencies.cmake` — sources can never change silently.
-- **Vendored SHA-256 (LNK-10):** the file-transfer manifests need SHA-256; adding a crypto library for a single hash would violate the minimal-dependency decision, so a single-file public-domain-style implementation is vendored into `linko-core/src/sha256.cpp` (`include/linko/sha256.hpp`). It is not an external dependency, carries no transitive surface, and is pinned by known-answer tests (empty string, `"abc"`, plus padding edge cases cross-checked against Python `hashlib`).
+- **Vendored SHA-256 (LNK-10):** the file-transfer manifests need SHA-256; adding a crypto library for a single hash would violate the minimal-dependency decision, so a single-file public-domain-style implementation is vendored into `herald-core/src/sha256.cpp` (`include/herald/sha256.hpp`). It is not an external dependency, carries no transitive surface, and is pinned by known-answer tests (empty string, `"abc"`, plus padding edge cases cross-checked against Python `hashlib`).

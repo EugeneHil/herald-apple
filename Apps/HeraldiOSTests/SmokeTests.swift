@@ -5,7 +5,7 @@
 // synthetic session and composes the chats phase.
 
 import Calls
-@testable import LinkoiOS
+@testable import HeraldiOS
 import ServerAPI
 import XCTest
 
@@ -33,7 +33,7 @@ final class CompositionSmokeTests: XCTestCase {
         let defaults = SmokeDefaults()
         let configStore = SessionConfigStore(defaults: defaults)
         let config = SessionConfig(
-            host: "smoke.linko.test",
+            host: "smoke.herald.test",
             port: 443,
             pin: "c21va2Rldg==",
             username: "smoke-user"

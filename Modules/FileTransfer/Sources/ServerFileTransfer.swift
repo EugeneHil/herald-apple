@@ -1,7 +1,7 @@
 // ServerFileTransfer (Plan 4 Task 11): the server transport fallback.
 // Upload streams the file from disk (digest computed in 64 KiB chunks, body
 // handed to URLSession as an InputStream) and verifies the server's digest;
-// download verifies the X-Linko-Sha256 header against the received bytes
+// download verifies the X-Herald-Sha256 header against the received bytes
 // before anything is written to the destination. Files over the server's
 // 100 MB cap are rejected before any network call. Nothing is logged except
 // what FilesClient already logs (method/URL/status).
@@ -10,7 +10,7 @@ import CryptoKit
 import Foundation
 import ServerAPI
 
-/// The server's upload caps (linko-server config.hpp defaults): 100 MB per
+/// The server's upload caps (herald-server config.hpp defaults): 100 MB per
 /// file, 1 GB per-user quota, 30-day TTL — enforced server-side; the
 /// per-file cap is also checked client-side before any network call.
 public enum FileLimits {
@@ -44,7 +44,7 @@ public struct ServerFileTransfer: Sendable {
         return reply
     }
 
-    /// Downloads `fileId` to `destination`, verifying the X-Linko-Sha256
+    /// Downloads `fileId` to `destination`, verifying the X-Herald-Sha256
     /// header before writing anything; the destination is not touched on a
     /// digest mismatch. A response without the header is unverifiable and
     /// therefore an error.

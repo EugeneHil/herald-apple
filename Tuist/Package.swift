@@ -15,7 +15,7 @@ import PackageDescription
 #endif
 
 let package = Package(
-    name: "LinkoAppleDependencies",
+    name: "HeraldAppleDependencies",
     dependencies: [
         // stasel/WebRTC 155.0.0, exact pin. Revision of the 155.0.0 tag:
         // 44f36788497f701bc8c0306de3a1c2511d56019d. Binary artifact

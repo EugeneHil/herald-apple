@@ -1,4 +1,4 @@
-// LKTypes: the protocol v1 message-type names (include/linko/messages.hpp
+// LKTypes: the protocol v1 message-type names (include/herald/messages.hpp
 // kType* constants) exposed to Swift as static properties. The values come
 // from the core at runtime, so the constants stay the single source of truth
 // and a core bump flows through without editing this file.
@@ -40,7 +40,7 @@ NS_SWIFT_SENDABLE
 @property (class, nonatomic, readonly, copy) NSString *fileAccept;
 @property (class, nonatomic, readonly, copy) NSString *fileCancel;
 // wire limits
-/// The envelope size limit (linko::kMaxEnvelopeBytes): frames above it are
+/// The envelope size limit (herald::kMaxEnvelopeBytes): frames above it are
 /// rejected as oversized before any JSON parsing, client and server alike.
 @property (class, nonatomic, readonly) NSUInteger maxEnvelopeBytes;
 

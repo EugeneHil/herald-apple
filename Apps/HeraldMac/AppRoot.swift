@@ -1,11 +1,10 @@
-// AppRoot (Plan 4 Task 13 part 2, LNK-39): the iOS composition root. The
-// app builds exactly one session graph (one DefaultCallEngine, one
+// AppRoot (Plan 4 Task 13 part 2, LNK-39): the macOS composition root.
+// The app builds exactly one session graph (one DefaultCallEngine, one
 // SignalingClient, one CallCoordinator) per registered session — every
 // dependency injected by initializer, no container, no try!/force unwraps.
-// Onboarding stands until a config + device id exist; the graph replaces
-// the stub's "Text("Linko")" shell with the chats screen, the conversation
-// on row tap, the Settings sheet, and the call screen whenever the layout
-// watcher says a call is live.
+// Reporting goes through MacCallPresenter (incoming-call window +
+// notifications, spec §4.3) — there is no CallKit and no AVAudioSession on
+// macOS, so the audio-route surface is absent by platform design.
 
 import Call
 import CallEngine
@@ -20,12 +19,13 @@ import Settings
 import SwiftUI
 
 @main
-struct LinkoiOSApp: App {
+struct HeraldMacApp: App {
     @State private var root = RootState()
 
     var body: some Scene {
         WindowGroup {
             RootView(root: root)
+                .frame(minWidth: 640, minHeight: 480)
         }
     }
 }
@@ -72,7 +72,7 @@ final class RootState {
     static func seedTestSession(defaults: any DefaultsWriting) {
         let store = SessionConfigStore(defaults: defaults)
         try? store.persist(SessionConfig(
-            host: "smoke.linko.test",
+            host: "smoke.herald.test",
             port: 443,
             pin: "c21va2Rldg==",
             username: "smoke-user"
@@ -97,14 +97,6 @@ final class RootState {
             makeReporting: makePlatformReporting
         )
         if graph != nil {
-            #if os(iOS)
-                // The audio route surface (spec §10 item 6): the monitor's
-                // streams are single-consumer — the call screen binds them.
-                graph?.callViewModel.bindAudioRoutes(
-                    monitor: RouteChangeMonitor.live(),
-                    switcher: LiveAudioRouteSwitcher()
-                )
-            #endif
             phase = .chats
         } else {
             onboarding = makeOnboarding()
@@ -159,7 +151,7 @@ struct RootView: View {
                 onboardingView(onboarding)
             } else {
                 // The pre-bootstrap frame (and the failed-build frame).
-                Text("Linko")
+                Text("Herald")
             }
         }
         .task {
@@ -171,15 +163,19 @@ struct RootView: View {
         var chats = ChatsView(viewModel: graph.chatsViewModel)
         chats.onSelect = { peer in root.select(peer: peer) }
         return chats
-            .overlay(alignment: .topTrailing) {
-                Button {
-                    settingsPresented = true
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.title3)
-                        .padding(LKTokens.Spacing.s12)
+            .safeAreaInset(edge: .top) {
+                HStack {
+                    Spacer()
+                    Button {
+                        settingsPresented = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.title3)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Settings")
+                    .padding(LKTokens.Spacing.s12)
                 }
-                .accessibilityLabel("Settings")
             }
             .sheet(isPresented: $settingsPresented) {
                 SettingsView(viewModel: graph.settingsViewModel)
@@ -194,6 +190,7 @@ struct RootView: View {
                 Label("Back", systemImage: "chevron.left")
                     .padding(LKTokens.Spacing.s12)
             }
+            .buttonStyle(.borderless)
             .frame(maxWidth: .infinity, alignment: .leading)
             ConversationView(viewModel: conversation)
         }

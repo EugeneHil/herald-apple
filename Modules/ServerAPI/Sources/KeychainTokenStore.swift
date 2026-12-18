@@ -86,7 +86,7 @@ public struct KeychainTokenStore: TokenStoring {
     private let keychain: any KeychainAdapting
 
     public init(
-        service: String = "io.github.eugenehil.linko",
+        service: String = "io.github.eugenehil.herald",
         account: String = "device-token",
         adapter: any KeychainAdapting = SecurityKeychain()
     ) {

@@ -1,5 +1,5 @@
 // LKConversationHistory implementation: Objective-C++ over
-// linko::ConversationHistory (include/linko/sync.hpp, submodule tag v0.1.0).
+// herald::ConversationHistory (include/herald/sync.hpp, submodule tag v0.1.0).
 // Total conversions only; no C++ exception ever escapes this file.
 
 #import "LKConversationHistory.h"
@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include <linko/sync.hpp>
+#include <herald/sync.hpp>
 
 @interface LKReceiptState ()
 @property(nonatomic, readwrite) BOOL delivered;
@@ -35,7 +35,7 @@ static std::string StdStringFromNSString(NSString *value) {
 // plan's file contract keeps one implementation unit per wrapper header, so
 // this file converts MessageRecord locally.
 static LKMessageRecord *LKMessageRecordFromCore(
-    const linko::MessageRecord &record) {
+    const herald::MessageRecord &record) {
   LKFileMeta *meta = nil;
   if (record.file.has_value()) {
     meta = [[LKFileMeta alloc]
@@ -55,21 +55,21 @@ static LKMessageRecord *LKMessageRecordFromCore(
                      ts:record.ts];
 }
 
-static linko::MessageRecord CoreMessageRecordFromWrapper(
+static herald::MessageRecord CoreMessageRecordFromWrapper(
     LKMessageRecord *record) {
-  linko::MessageRecord core;
+  herald::MessageRecord core;
   core.id = StdStringFromNSString(record.identifier);
   core.from = StdStringFromNSString(record.from);
   core.to = StdStringFromNSString(record.to);
   core.text = StdStringFromNSString(record.text);
   if (record.file != nil) {
-    linko::FileMeta meta;
+    herald::FileMeta meta;
     meta.name = StdStringFromNSString(record.file.name);
     meta.size = record.file.size;
     meta.sha256 = StdStringFromNSString(record.file.sha256);
     meta.transport = StdStringFromNSString(record.file.transport);
     meta.fileId = StdStringFromNSString(record.file.fileId);
-    core.file = std::optional<linko::FileMeta>(std::move(meta));
+    core.file = std::optional<herald::FileMeta>(std::move(meta));
   }
   core.seq = record.seq;
   core.ts = record.ts;
@@ -77,7 +77,7 @@ static linko::MessageRecord CoreMessageRecordFromWrapper(
 }
 
 @implementation LKConversationHistory {
-  linko::ConversationHistory _core;
+  herald::ConversationHistory _core;
 }
 
 - (instancetype)init {
@@ -92,11 +92,11 @@ static linko::MessageRecord CoreMessageRecordFromWrapper(
 
 - (LKAddError)lastError {
   switch (_core.lastError()) {
-  case linko::AddError::None:
+  case herald::AddError::None:
     return LKAddErrorNone;
-  case linko::AddError::DuplicateId:
+  case herald::AddError::DuplicateId:
     return LKAddErrorDuplicateId;
-  case linko::AddError::InvalidSeq:
+  case herald::AddError::InvalidSeq:
     return LKAddErrorInvalidSeq;
   }
   return LKAddErrorNone;
@@ -107,10 +107,10 @@ static linko::MessageRecord CoreMessageRecordFromWrapper(
 }
 
 - (NSArray<LKMessageRecord *> *)recordsAfterSeq:(int64_t)seq {
-  const std::vector<linko::MessageRecord> records = _core.afterSeq(seq);
+  const std::vector<herald::MessageRecord> records = _core.afterSeq(seq);
   NSMutableArray<LKMessageRecord *> *result =
       [NSMutableArray arrayWithCapacity:records.size()];
-  for (const linko::MessageRecord &record : records) {
+  for (const herald::MessageRecord &record : records) {
     [result addObject:LKMessageRecordFromCore(record)];
   }
   return [result copy];
@@ -125,7 +125,7 @@ static linko::MessageRecord CoreMessageRecordFromWrapper(
 }
 
 - (LKReceiptState *)receiptForMessageId:(NSString *)messageId {
-  const std::optional<linko::ReceiptState> receipt =
+  const std::optional<herald::ReceiptState> receipt =
       _core.receiptFor(StdStringFromNSString(messageId));
   if (!receipt.has_value()) {
     return nil;

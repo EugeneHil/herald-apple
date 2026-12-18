@@ -1,5 +1,5 @@
 // LKMessages implementation: Objective-C++ over the typed bodies in
-// include/linko/messages.hpp (submodule tag v0.1.0). Building uses the core's
+// include/herald/messages.hpp (submodule tag v0.1.0). Building uses the core's
 // toBody() (canonical JSON); reading uses the core's fromBody() with its
 // ValidationError paths surfaced through NSError userInfo. Total conversions
 // only: every C++ error path returns nil + an error value, and no C++
@@ -11,9 +11,9 @@
 #include <string>
 #include <vector>
 
-#include <linko/messages.hpp>
+#include <herald/messages.hpp>
 
-NSString * const LKBodyErrorDomain = @"io.github.eugenehil.linko.CoreBridge.body";
+NSString * const LKBodyErrorDomain = @"io.github.eugenehil.herald.CoreBridge.body";
 NSString * const LKBodyErrorPathKey = @"path";
 NSString * const LKBodyErrorMessageKey = @"message";
 
@@ -73,12 +73,12 @@ static void FillError(NSError **error, const char *path, const char *message,
 // Surfaces the core's validation errors: the first error's path and message
 // land in the userInfo keys, all errors join into the description.
 static void FillErrorFromValidations(
-    NSError **error, const std::vector<linko::ValidationError> &errors) {
+    NSError **error, const std::vector<herald::ValidationError> &errors) {
   if (error == nullptr) {
     return;
   }
   NSMutableString *description = [NSMutableString string];
-  for (const linko::ValidationError &validationError : errors) {
+  for (const herald::ValidationError &validationError : errors) {
     if (description.length > 0) {
       [description appendString:@"; "];
     }
@@ -115,7 +115,7 @@ static std::optional<T> ValidateBody(NSString *bodyJSON, NSError **error) {
   if (!parsed.has_value()) {
     return std::nullopt;
   }
-  std::vector<linko::ValidationError> errors;
+  std::vector<herald::ValidationError> errors;
   std::optional<T> body = T::fromBody(*parsed, errors);
   if (!body.has_value() || !errors.empty()) {
     FillErrorFromValidations(error, errors);
@@ -126,7 +126,7 @@ static std::optional<T> ValidateBody(NSString *bodyJSON, NSError **error) {
 
 // --- FileMeta / MessageRecord / FileManifest shared conversions ---
 
-static LKFileMeta *LKFileMetaFromCore(const linko::FileMeta &meta) {
+static LKFileMeta *LKFileMetaFromCore(const herald::FileMeta &meta) {
   return [[LKFileMeta alloc] initWithName:NSStringFromStdString(meta.name)
                                      size:meta.size
                                    sha256:NSStringFromStdString(meta.sha256)
@@ -134,8 +134,8 @@ static LKFileMeta *LKFileMetaFromCore(const linko::FileMeta &meta) {
                                    fileId:NSStringFromStdString(meta.fileId)];
 }
 
-static linko::FileMeta CoreFileMetaFromWrapper(LKFileMeta *meta) {
-  linko::FileMeta core;
+static herald::FileMeta CoreFileMetaFromWrapper(LKFileMeta *meta) {
+  herald::FileMeta core;
   core.name = StdStringFromNSString(meta.name);
   core.size = meta.size;
   core.sha256 = StdStringFromNSString(meta.sha256);
@@ -145,7 +145,7 @@ static linko::FileMeta CoreFileMetaFromWrapper(LKFileMeta *meta) {
 }
 
 static LKMessageRecord *LKMessageRecordFromCore(
-    const linko::MessageRecord &record) {
+    const herald::MessageRecord &record) {
   return [[LKMessageRecord alloc]
       initWithIdentifier:NSStringFromStdString(record.id)
                     from:NSStringFromStdString(record.from)
@@ -158,15 +158,15 @@ static LKMessageRecord *LKMessageRecordFromCore(
                      ts:record.ts];
 }
 
-static linko::MessageRecord CoreMessageRecordFromWrapper(
+static herald::MessageRecord CoreMessageRecordFromWrapper(
     LKMessageRecord *record) {
-  linko::MessageRecord core;
+  herald::MessageRecord core;
   core.id = StdStringFromNSString(record.identifier);
   core.from = StdStringFromNSString(record.from);
   core.to = StdStringFromNSString(record.to);
   core.text = StdStringFromNSString(record.text);
   core.file = record.file != nil
-                  ? std::optional<linko::FileMeta>(
+                  ? std::optional<herald::FileMeta>(
                         CoreFileMetaFromWrapper(record.file))
                   : std::nullopt;
   core.seq = record.seq;
@@ -174,8 +174,8 @@ static linko::MessageRecord CoreMessageRecordFromWrapper(
   return core;
 }
 
-static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest) {
-  linko::FileManifest core;
+static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest) {
+  herald::FileManifest core;
   core.name = StdStringFromNSString(manifest.name);
   core.size = manifest.size;
   core.sha256Hex = StdStringFromNSString(manifest.sha256Hex);
@@ -202,15 +202,15 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::SessionHello body;
+  herald::SessionHello body;
   body.user = StdStringFromNSString(_user);
   body.device = StdStringFromNSString(_device);
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::SessionHello> body =
-      ValidateBody<linko::SessionHello>(bodyJSON, error);
+  const std::optional<herald::SessionHello> body =
+      ValidateBody<herald::SessionHello>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -236,15 +236,15 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::SessionError body;
+  herald::SessionError body;
   body.code = StdStringFromNSString(_code);
   body.detail = StdStringFromNSString(_detail);
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::SessionError> body =
-      ValidateBody<linko::SessionError>(bodyJSON, error);
+  const std::optional<herald::SessionError> body =
+      ValidateBody<herald::SessionError>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -272,15 +272,15 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::PresenceChanged body;
+  herald::PresenceChanged body;
   body.user = StdStringFromNSString(_user);
   body.online = _online;
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::PresenceChanged> body =
-      ValidateBody<linko::PresenceChanged>(bodyJSON, error);
+  const std::optional<herald::PresenceChanged> body =
+      ValidateBody<herald::PresenceChanged>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -310,7 +310,7 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::CallInvite body;
+  herald::CallInvite body;
   body.callId = StdStringFromNSString(_callId);
   body.to = StdStringFromNSString(_to);
   body.media = StdStringFromNSString(_media);
@@ -318,8 +318,8 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::CallInvite> body =
-      ValidateBody<linko::CallInvite>(bodyJSON, error);
+  const std::optional<herald::CallInvite> body =
+      ValidateBody<herald::CallInvite>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -344,14 +344,14 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::CallRef body;
+  herald::CallRef body;
   body.callId = StdStringFromNSString(_callId);
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::CallRef> body =
-      ValidateBody<linko::CallRef>(bodyJSON, error);
+  const std::optional<herald::CallRef> body =
+      ValidateBody<herald::CallRef>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -376,15 +376,15 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::CallSdp body;
+  herald::CallSdp body;
   body.callId = StdStringFromNSString(_callId);
   body.sdp = StdStringFromNSString(_sdp);
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::CallSdp> body =
-      ValidateBody<linko::CallSdp>(bodyJSON, error);
+  const std::optional<herald::CallSdp> body =
+      ValidateBody<herald::CallSdp>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -417,7 +417,7 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::CallIce body;
+  herald::CallIce body;
   body.callId = StdStringFromNSString(_callId);
   body.candidate = StdStringFromNSString(_candidate);
   body.sdpMid = StdStringFromNSString(_sdpMid);
@@ -426,8 +426,8 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::CallIce> body =
-      ValidateBody<linko::CallIce>(bodyJSON, error);
+  const std::optional<herald::CallIce> body =
+      ValidateBody<herald::CallIce>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -455,15 +455,15 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::CallEnd body;
+  herald::CallEnd body;
   body.callId = StdStringFromNSString(_callId);
   body.reason = OptionalStdStringFromNSString(_reason);
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::CallEnd> body =
-      ValidateBody<linko::CallEnd>(bodyJSON, error);
+  const std::optional<herald::CallEnd> body =
+      ValidateBody<herald::CallEnd>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -505,8 +505,8 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::FileMeta> body =
-      ValidateBody<linko::FileMeta>(bodyJSON, error);
+  const std::optional<herald::FileMeta> body =
+      ValidateBody<herald::FileMeta>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -551,8 +551,8 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::MessageRecord> body =
-      ValidateBody<linko::MessageRecord>(bodyJSON, error);
+  const std::optional<herald::MessageRecord> body =
+      ValidateBody<herald::MessageRecord>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -584,19 +584,19 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::MsgSend body;
+  herald::MsgSend body;
   body.id = StdStringFromNSString(_identifier);
   body.to = StdStringFromNSString(_to);
   body.text = StdStringFromNSString(_text);
-  body.file = _file != nil ? std::optional<linko::FileMeta>(
+  body.file = _file != nil ? std::optional<herald::FileMeta>(
                                  CoreFileMetaFromWrapper(_file))
                            : std::nullopt;
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::MsgSend> body =
-      ValidateBody<linko::MsgSend>(bodyJSON, error);
+  const std::optional<herald::MsgSend> body =
+      ValidateBody<herald::MsgSend>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -628,7 +628,7 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::MsgStored body;
+  herald::MsgStored body;
   body.id = StdStringFromNSString(_identifier);
   body.seq = _seq;
   body.ts = _ts;
@@ -636,8 +636,8 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::MsgStored> body =
-      ValidateBody<linko::MsgStored>(bodyJSON, error);
+  const std::optional<herald::MsgStored> body =
+      ValidateBody<herald::MsgStored>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -662,14 +662,14 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::MsgDeliver body;
+  herald::MsgDeliver body;
   body.message = CoreMessageRecordFromWrapper(_message);
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::MsgDeliver> body =
-      ValidateBody<linko::MsgDeliver>(bodyJSON, error);
+  const std::optional<herald::MsgDeliver> body =
+      ValidateBody<herald::MsgDeliver>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -694,15 +694,15 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::MsgAck body;
+  herald::MsgAck body;
   body.conversation = StdStringFromNSString(_conversation);
   body.uptoSeq = _uptoSeq;
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::MsgAck> body =
-      ValidateBody<linko::MsgAck>(bodyJSON, error);
+  const std::optional<herald::MsgAck> body =
+      ValidateBody<herald::MsgAck>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -728,15 +728,15 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::MsgSync body;
+  herald::MsgSync body;
   body.conversation = StdStringFromNSString(_conversation);
   body.afterSeq = _afterSeq;
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::MsgSync> body =
-      ValidateBody<linko::MsgSync>(bodyJSON, error);
+  const std::optional<herald::MsgSync> body =
+      ValidateBody<herald::MsgSync>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -768,7 +768,7 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::FileOffer body;
+  herald::FileOffer body;
   body.callId = StdStringFromNSString(_callId);
   body.fileId = StdStringFromNSString(_fileId);
   body.manifest = CoreFileManifestFromWrapper(_manifest);
@@ -776,12 +776,12 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::FileOffer> body =
-      ValidateBody<linko::FileOffer>(bodyJSON, error);
+  const std::optional<herald::FileOffer> body =
+      ValidateBody<herald::FileOffer>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
-  const linko::FileManifest &manifest = body->manifest;
+  const herald::FileManifest &manifest = body->manifest;
   return [[self alloc]
       initWithCallId:NSStringFromStdString(body->callId)
               fileId:NSStringFromStdString(body->fileId)
@@ -811,15 +811,15 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::FileAccept body;
+  herald::FileAccept body;
   body.callId = StdStringFromNSString(_callId);
   body.fileId = StdStringFromNSString(_fileId);
   return JsonStringFromValue(body.toBody());
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::FileAccept> body =
-      ValidateBody<linko::FileAccept>(bodyJSON, error);
+  const std::optional<herald::FileAccept> body =
+      ValidateBody<herald::FileAccept>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }
@@ -847,7 +847,7 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 - (NSString *)bodyJSON {
-  linko::FileCancel body;
+  herald::FileCancel body;
   body.callId = StdStringFromNSString(_callId);
   body.fileId = StdStringFromNSString(_fileId);
   body.reason = StdStringFromNSString(_reason);
@@ -855,8 +855,8 @@ static linko::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest)
 }
 
 + (instancetype)fromBodyJSONString:(NSString *)bodyJSON error:(NSError **)error {
-  const std::optional<linko::FileCancel> body =
-      ValidateBody<linko::FileCancel>(bodyJSON, error);
+  const std::optional<herald::FileCancel> body =
+      ValidateBody<herald::FileCancel>(bodyJSON, error);
   if (!body.has_value()) {
     return nil;
   }

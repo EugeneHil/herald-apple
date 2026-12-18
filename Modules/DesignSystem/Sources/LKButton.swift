@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The primary Linko button: accent fill, token typography and radii — the
+/// The primary Herald button: accent fill, token typography and radii — the
 /// default action style shared by onboarding, chat and call surfaces.
 public struct LKButton: View {
     public let title: String

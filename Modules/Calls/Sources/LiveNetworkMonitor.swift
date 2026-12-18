@@ -22,7 +22,7 @@ public final class LiveNetworkMonitor: CallNetworkMonitoring, @unchecked Sendabl
         }
         // NWPathMonitor.start requires a dispatch queue — the delegate-style
         // boundary this module wraps exactly once.
-        monitor.start(queue: DispatchQueue(label: "io.github.eugenehil.linko.network-monitor"))
+        monitor.start(queue: DispatchQueue(label: "io.github.eugenehil.herald.network-monitor"))
     }
 
     /// Stops observing.

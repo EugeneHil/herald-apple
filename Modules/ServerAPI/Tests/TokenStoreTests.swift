@@ -11,7 +11,7 @@ final class TokenStoreTests: XCTestCase {
 
     func test_token_roundtrip_through_seam() async throws {
         let store = KeychainTokenStore(
-            service: "io.github.eugenehil.linko.tests.seam",
+            service: "io.github.eugenehil.herald.tests.seam",
             adapter: InMemoryKeychain()
         )
 
@@ -34,7 +34,7 @@ final class TokenStoreTests: XCTestCase {
     #if os(macOS)
         func test_keychain_roundtrip_real_store() async throws {
             let store = KeychainTokenStore(
-                service: "io.github.eugenehil.linko.tests.\(UUID().uuidString)"
+                service: "io.github.eugenehil.herald.tests.\(UUID().uuidString)"
             )
 
             try await store.save("tok-real")
@@ -122,12 +122,12 @@ final class TokenStoreTests: XCTestCase {
     // MARK: - UserDefaultsWriter round-trip (Task 14 coverage backfill)
 
     func test_user_defaults_writer_roundtrip() throws {
-        let suiteName = "io.github.eugenehil.linko.tests.user-defaults-writer"
+        let suiteName = "io.github.eugenehil.herald.tests.user-defaults-writer"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let writer = UserDefaultsWriter(defaults: defaults)
         let payload = Data("non-secret-config".utf8)
-        let key = "io.github.eugenehil.linko.tests.writer-key"
+        let key = "io.github.eugenehil.herald.tests.writer-key"
 
         XCTAssertNil(writer.data(forKey: key))
         writer.setData(payload, forKey: key)

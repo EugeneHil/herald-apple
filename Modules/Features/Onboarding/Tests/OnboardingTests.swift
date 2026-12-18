@@ -10,7 +10,7 @@ import XCTest
 
 @MainActor
 final class OnboardingTests: XCTestCase {
-    private let link = "linko://join?host=chat.example&port=8443&pin=AAAA&code=invite-code"
+    private let link = "herald://join?host=chat.example&port=8443&pin=AAAA&code=invite-code"
 
     private func makeViewModel(
         transport: TransportFake,

@@ -1,5 +1,5 @@
-// LKEnvelope implementation: Objective-C++ over linko::parseEnvelope and
-// linko::serialize (include/linko/envelope.hpp, submodule tag v0.1.0).
+// LKEnvelope implementation: Objective-C++ over herald::parseEnvelope and
+// herald::serialize (include/herald/envelope.hpp, submodule tag v0.1.0).
 // Total conversions only: every C++ error path returns an error value, and
 // no C++ exception ever escapes this file.
 
@@ -8,7 +8,7 @@
 #include <exception>
 #include <string>
 
-#include <linko/envelope.hpp>
+#include <herald/envelope.hpp>
 
 // The core only produces valid UTF-8, so this conversion is total; on the
 // impossible path it yields an empty string instead of nil to honor the
@@ -87,7 +87,7 @@ static NSString *NSStringFromStdString(const std::string &value) {
 }
 
 - (NSString *)wireJSON {
-  linko::Envelope envelope;
+  herald::Envelope envelope;
   envelope.v = static_cast<int>(_v);
   envelope.type = _type.UTF8String ?: "";
   envelope.id = _identifier.UTF8String ?: "";
@@ -95,7 +95,7 @@ static NSString *NSStringFromStdString(const std::string &value) {
   envelope.body = nlohmann::json::parse(_bodyJSON.UTF8String ?: "", nullptr,
                                         /*allow_exceptions=*/false);
   try {
-    return NSStringFromStdString(linko::serialize(envelope));
+    return NSStringFromStdString(herald::serialize(envelope));
   } catch (const std::exception &) {
     // serialize only throws on invalid UTF-8, which parsed envelopes cannot
     // contain; an empty string keeps the boundary exception-free.
@@ -107,10 +107,10 @@ static NSString *NSStringFromStdString(const std::string &value) {
   const char *bytes = jsonString.UTF8String;
   const std::string input = bytes != nullptr ? std::string(bytes) : std::string();
 
-  linko::ParseResult result = linko::parseEnvelope(input);
+  herald::ParseResult result = herald::parseEnvelope(input);
 
   NSMutableArray<LKValidationError *> *errors = [NSMutableArray array];
-  for (const linko::ValidationError &error : result.errors) {
+  for (const herald::ValidationError &error : result.errors) {
     LKValidationError *validationError = [[LKValidationError alloc]
         initWithPath:NSStringFromStdString(error.path)
              message:NSStringFromStdString(error.message)];
