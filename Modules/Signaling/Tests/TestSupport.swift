@@ -336,7 +336,7 @@ func makeEnvelope(type: String, body: String = "{}") -> LKEnvelope {
 extension XCTestCase {
     /// The signaling URL used by every client-level test.
     func signalingURL() throws -> URL {
-        try XCTUnwrap(URL(string: "wss://linko.example/ws"), "the test URL literal must parse")
+        try XCTUnwrap(URL(string: "wss://herald.example/ws"), "the test URL literal must parse")
     }
 
     /// Polls a predicate until it holds or the timeout expires — the bounded

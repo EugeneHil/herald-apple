@@ -13,7 +13,7 @@ final class InviteLinkTests: XCTestCase {
         // The pin is raw server-side base64 ("+", "/", "=" unescaped) —
         // parsing must not reinterpret "+" as a space.
         let link = try XCTUnwrap(InviteLink.parse(
-            "linko://join?host=server.example&port=8443&pin=a+b/c=&code=K7Q2W9"
+            "herald://join?host=server.example&port=8443&pin=a+b/c=&code=K7Q2W9"
         ).get())
         XCTAssertEqual(link.host, "server.example")
         XCTAssertEqual(link.port, 8443)
@@ -24,14 +24,14 @@ final class InviteLinkTests: XCTestCase {
     // MARK: - Plan test name: test_invite_link_without_pin_rejected
 
     func test_invite_link_without_pin_rejected() {
-        let result = InviteLink.parse("linko://join?host=server.example&port=8443&code=K7Q2W9")
+        let result = InviteLink.parse("herald://join?host=server.example&port=8443&code=K7Q2W9")
         XCTAssertEqual(result, .failure(.missingPin))
     }
 
     // MARK: - Plan test name: test_invite_link_missing_code_rejected
 
     func test_invite_link_missing_code_rejected() {
-        let result = InviteLink.parse("linko://join?host=server.example&port=8443&pin=a+b/c=")
+        let result = InviteLink.parse("herald://join?host=server.example&port=8443&pin=a+b/c=")
         XCTAssertEqual(result, .failure(.missingCode))
     }
 
@@ -39,15 +39,15 @@ final class InviteLinkTests: XCTestCase {
 
     func test_invite_link_bad_port_rejected() {
         XCTAssertEqual(
-            InviteLink.parse("linko://join?host=server.example&port=0&pin=p&code=c"),
+            InviteLink.parse("herald://join?host=server.example&port=0&pin=p&code=c"),
             .failure(.badPort)
         )
         XCTAssertEqual(
-            InviteLink.parse("linko://join?host=server.example&port=8443abc&pin=p&code=c"),
+            InviteLink.parse("herald://join?host=server.example&port=8443abc&pin=p&code=c"),
             .failure(.badPort)
         )
         XCTAssertEqual(
-            InviteLink.parse("linko://join?host=server.example&port=70000&pin=p&code=c"),
+            InviteLink.parse("herald://join?host=server.example&port=70000&pin=p&code=c"),
             .failure(.badPort)
         )
     }
@@ -56,7 +56,7 @@ final class InviteLinkTests: XCTestCase {
 
     func test_invite_link_unknown_params_ignored() throws {
         let link = try XCTUnwrap(InviteLink.parse(
-            "linko://join?ttl=3600&flag&host=server.example&port=8443&pin=a+b/c=&code=K7Q2W9&extra=1"
+            "herald://join?ttl=3600&flag&host=server.example&port=8443&pin=a+b/c=&code=K7Q2W9&extra=1"
         ).get())
         XCTAssertEqual(link.host, "server.example")
         XCTAssertEqual(link.port, 8443)
@@ -68,19 +68,19 @@ final class InviteLinkTests: XCTestCase {
 
     func test_invite_link_junk_host_rejected() {
         XCTAssertEqual(
-            InviteLink.parse("linko://join?host=&port=8443&pin=p&code=c"),
+            InviteLink.parse("herald://join?host=&port=8443&pin=p&code=c"),
             .failure(.missingHost)
         )
         XCTAssertEqual(
-            InviteLink.parse("linko://join?host=bad%20host&port=8443&pin=p&code=c"),
+            InviteLink.parse("herald://join?host=bad%20host&port=8443&pin=p&code=c"),
             .failure(.badHost)
         )
     }
 
-    func test_invite_link_non_linko_scheme_rejected() {
+    func test_invite_link_non_herald_scheme_rejected() {
         XCTAssertEqual(
             InviteLink.parse("https://join?host=server.example&port=8443&pin=p&code=c"),
-            .failure(.notALinkoLink)
+            .failure(.notAHeraldLink)
         )
     }
 }

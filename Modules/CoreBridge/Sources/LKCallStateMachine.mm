@@ -1,5 +1,5 @@
-// LKCallStateMachine implementation: Objective-C++ over linko::applyEvent
-// (include/linko/call_state_machine.hpp, submodule tag v0.1.0). Total
+// LKCallStateMachine implementation: Objective-C++ over herald::applyEvent
+// (include/herald/call_state_machine.hpp, submodule tag v0.1.0). Total
 // conversions only; no C++ exception ever escapes this file.
 
 #import "LKCallStateMachine.h"
@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include <linko/call_state_machine.hpp>
+#include <herald/call_state_machine.hpp>
 
 @interface LKCallState ()
 @property(nonatomic, readwrite) LKCallStateKind kind;
@@ -29,7 +29,7 @@
 @property(nonatomic, copy, readwrite) NSString *messageType;
 @property(nonatomic, readwrite) NSInteger timeoutMs;
 @property(nonatomic, readwrite) LKEndReason reason;
-- (instancetype)initWithCoreEffect:(const linko::Effect &)effect;
+- (instancetype)initWithCoreEffect:(const herald::Effect &)effect;
 @end
 
 // The core only produces valid UTF-8, so this conversion is total; on the
@@ -47,139 +47,139 @@ static std::string StdStringFromNSString(NSString *value) {
   return bytes != nullptr ? std::string(bytes) : std::string();
 }
 
-static LKCallStateKind LKCallStateKindFromCore(linko::CallStateKind kind) {
+static LKCallStateKind LKCallStateKindFromCore(herald::CallStateKind kind) {
   switch (kind) {
-  case linko::CallStateKind::Idle:
+  case herald::CallStateKind::Idle:
     return LKCallStateKindIdle;
-  case linko::CallStateKind::OutgoingRinging:
+  case herald::CallStateKind::OutgoingRinging:
     return LKCallStateKindOutgoingRinging;
-  case linko::CallStateKind::IncomingRinging:
+  case herald::CallStateKind::IncomingRinging:
     return LKCallStateKindIncomingRinging;
-  case linko::CallStateKind::Connecting:
+  case herald::CallStateKind::Connecting:
     return LKCallStateKindConnecting;
-  case linko::CallStateKind::Active:
+  case herald::CallStateKind::Active:
     return LKCallStateKindActive;
-  case linko::CallStateKind::Reconnecting:
+  case herald::CallStateKind::Reconnecting:
     return LKCallStateKindReconnecting;
-  case linko::CallStateKind::Ended:
+  case herald::CallStateKind::Ended:
     return LKCallStateKindEnded;
   }
   return LKCallStateKindIdle;
 }
 
-static linko::CallStateKind CoreCallStateKindFromWrapper(LKCallStateKind kind) {
+static herald::CallStateKind CoreCallStateKindFromWrapper(LKCallStateKind kind) {
   switch (kind) {
   case LKCallStateKindIdle:
-    return linko::CallStateKind::Idle;
+    return herald::CallStateKind::Idle;
   case LKCallStateKindOutgoingRinging:
-    return linko::CallStateKind::OutgoingRinging;
+    return herald::CallStateKind::OutgoingRinging;
   case LKCallStateKindIncomingRinging:
-    return linko::CallStateKind::IncomingRinging;
+    return herald::CallStateKind::IncomingRinging;
   case LKCallStateKindConnecting:
-    return linko::CallStateKind::Connecting;
+    return herald::CallStateKind::Connecting;
   case LKCallStateKindActive:
-    return linko::CallStateKind::Active;
+    return herald::CallStateKind::Active;
   case LKCallStateKindReconnecting:
-    return linko::CallStateKind::Reconnecting;
+    return herald::CallStateKind::Reconnecting;
   case LKCallStateKindEnded:
-    return linko::CallStateKind::Ended;
+    return herald::CallStateKind::Ended;
   }
-  return linko::CallStateKind::Idle;
+  return herald::CallStateKind::Idle;
 }
 
-static LKEndReason LKEndReasonFromCore(linko::EndReason reason) {
+static LKEndReason LKEndReasonFromCore(herald::EndReason reason) {
   switch (reason) {
-  case linko::EndReason::Normal:
+  case herald::EndReason::Normal:
     return LKEndReasonNormal;
-  case linko::EndReason::Busy:
+  case herald::EndReason::Busy:
     return LKEndReasonBusy;
-  case linko::EndReason::Rejected:
+  case herald::EndReason::Rejected:
     return LKEndReasonRejected;
-  case linko::EndReason::Cancelled:
+  case herald::EndReason::Cancelled:
     return LKEndReasonCancelled;
-  case linko::EndReason::Missed:
+  case herald::EndReason::Missed:
     return LKEndReasonMissed;
-  case linko::EndReason::Timeout:
+  case herald::EndReason::Timeout:
     return LKEndReasonTimeout;
-  case linko::EndReason::Error:
+  case herald::EndReason::Error:
     return LKEndReasonError;
   }
   return LKEndReasonNormal;
 }
 
-static linko::EndReason CoreEndReasonFromWrapper(LKEndReason reason) {
+static herald::EndReason CoreEndReasonFromWrapper(LKEndReason reason) {
   switch (reason) {
   case LKEndReasonNormal:
-    return linko::EndReason::Normal;
+    return herald::EndReason::Normal;
   case LKEndReasonBusy:
-    return linko::EndReason::Busy;
+    return herald::EndReason::Busy;
   case LKEndReasonRejected:
-    return linko::EndReason::Rejected;
+    return herald::EndReason::Rejected;
   case LKEndReasonCancelled:
-    return linko::EndReason::Cancelled;
+    return herald::EndReason::Cancelled;
   case LKEndReasonMissed:
-    return linko::EndReason::Missed;
+    return herald::EndReason::Missed;
   case LKEndReasonTimeout:
-    return linko::EndReason::Timeout;
+    return herald::EndReason::Timeout;
   case LKEndReasonError:
-    return linko::EndReason::Error;
+    return herald::EndReason::Error;
   }
-  return linko::EndReason::Normal;
+  return herald::EndReason::Normal;
 }
 
-static linko::CallEvent::Kind CoreCallEventKindFromWrapper(
+static herald::CallEvent::Kind CoreCallEventKindFromWrapper(
     LKCallEventKind kind) {
   switch (kind) {
   case LKCallEventKindLocalInvite:
-    return linko::CallEvent::LocalInvite;
+    return herald::CallEvent::LocalInvite;
   case LKCallEventKindLocalAccept:
-    return linko::CallEvent::LocalAccept;
+    return herald::CallEvent::LocalAccept;
   case LKCallEventKindLocalReject:
-    return linko::CallEvent::LocalReject;
+    return herald::CallEvent::LocalReject;
   case LKCallEventKindLocalCancel:
-    return linko::CallEvent::LocalCancel;
+    return herald::CallEvent::LocalCancel;
   case LKCallEventKindLocalHangup:
-    return linko::CallEvent::LocalHangup;
+    return herald::CallEvent::LocalHangup;
   case LKCallEventKindRemoteInvite:
-    return linko::CallEvent::RemoteInvite;
+    return herald::CallEvent::RemoteInvite;
   case LKCallEventKindRemoteRinging:
-    return linko::CallEvent::RemoteRinging;
+    return herald::CallEvent::RemoteRinging;
   case LKCallEventKindRemoteAccept:
-    return linko::CallEvent::RemoteAccept;
+    return herald::CallEvent::RemoteAccept;
   case LKCallEventKindRemoteReject:
-    return linko::CallEvent::RemoteReject;
+    return herald::CallEvent::RemoteReject;
   case LKCallEventKindRemoteBusy:
-    return linko::CallEvent::RemoteBusy;
+    return herald::CallEvent::RemoteBusy;
   case LKCallEventKindRemoteCancel:
-    return linko::CallEvent::RemoteCancel;
+    return herald::CallEvent::RemoteCancel;
   case LKCallEventKindRemoteOffer:
-    return linko::CallEvent::RemoteOffer;
+    return herald::CallEvent::RemoteOffer;
   case LKCallEventKindRemoteAnswer:
-    return linko::CallEvent::RemoteAnswer;
+    return herald::CallEvent::RemoteAnswer;
   case LKCallEventKindRemoteIce:
-    return linko::CallEvent::RemoteIce;
+    return herald::CallEvent::RemoteIce;
   case LKCallEventKindRemoteIceRestart:
-    return linko::CallEvent::RemoteIceRestart;
+    return herald::CallEvent::RemoteIceRestart;
   case LKCallEventKindRemoteHangup:
-    return linko::CallEvent::RemoteHangup;
+    return herald::CallEvent::RemoteHangup;
   case LKCallEventKindIceConnected:
-    return linko::CallEvent::IceConnected;
+    return herald::CallEvent::IceConnected;
   case LKCallEventKindIceFailed:
-    return linko::CallEvent::IceFailed;
+    return herald::CallEvent::IceFailed;
   case LKCallEventKindNetworkChanged:
-    return linko::CallEvent::NetworkChanged;
+    return herald::CallEvent::NetworkChanged;
   case LKCallEventKindTimerRingExpired:
-    return linko::CallEvent::TimerRingExpired;
+    return herald::CallEvent::TimerRingExpired;
   case LKCallEventKindTimerConnectExpired:
-    return linko::CallEvent::TimerConnectExpired;
+    return herald::CallEvent::TimerConnectExpired;
   case LKCallEventKindTimerReconnectExpired:
-    return linko::CallEvent::TimerReconnectExpired;
+    return herald::CallEvent::TimerReconnectExpired;
   }
-  return linko::CallEvent::LocalInvite;
+  return herald::CallEvent::LocalInvite;
 }
 
-static linko::CallState CoreCallStateFromWrapper(LKCallState *state) {
-  linko::CallState core;
+static herald::CallState CoreCallStateFromWrapper(LKCallState *state) {
+  herald::CallState core;
   core.kind = CoreCallStateKindFromWrapper(state.kind);
   core.callId = StdStringFromNSString(state.callId);
   core.peer = StdStringFromNSString(state.peer);
@@ -188,7 +188,7 @@ static linko::CallState CoreCallStateFromWrapper(LKCallState *state) {
   return core;
 }
 
-static LKCallState *LKCallStateFromCore(const linko::CallState &state) {
+static LKCallState *LKCallStateFromCore(const herald::CallState &state) {
   return [[LKCallState alloc]
       initWithKind:LKCallStateKindFromCore(state.kind)
              callId:NSStringFromStdString(state.callId)
@@ -243,7 +243,7 @@ static LKCallState *LKCallStateFromCore(const linko::CallState &state) {
 
 @implementation LKEffect
 
-- (instancetype)initWithCoreEffect:(const linko::Effect &)effect {
+- (instancetype)initWithCoreEffect:(const herald::Effect &)effect {
   if ((self = [super init])) {
     _kind = static_cast<LKEffectKind>(effect.kind);
     _messageType = NSStringFromStdString(effect.messageType);
@@ -256,7 +256,7 @@ static LKCallState *LKCallStateFromCore(const linko::CallState &state) {
 @end
 
 @implementation LKCallStateMachine {
-  linko::CallState _coreState;
+  herald::CallState _coreState;
 }
 
 - (instancetype)initWithState:(LKCallState *)state {
@@ -271,19 +271,19 @@ static LKCallState *LKCallStateFromCore(const linko::CallState &state) {
 }
 
 - (NSArray<LKEffect *> *)applyWithEvent:(LKCallEvent *)event {
-  linko::CallEvent coreEvent;
+  herald::CallEvent coreEvent;
   coreEvent.kind = CoreCallEventKindFromWrapper(event.kind);
   coreEvent.callId = StdStringFromNSString(event.callId);
   coreEvent.peer = StdStringFromNSString(event.peer);
   coreEvent.video = event.video ? true : false;
 
-  const linko::Transition transition =
-      linko::applyEvent(_coreState, coreEvent);
+  const herald::Transition transition =
+      herald::applyEvent(_coreState, coreEvent);
   _coreState = transition.next;
 
   NSMutableArray<LKEffect *> *effects =
       [NSMutableArray arrayWithCapacity:transition.effects.size()];
-  for (const linko::Effect &effect : transition.effects) {
+  for (const herald::Effect &effect : transition.effects) {
     [effects addObject:[[LKEffect alloc] initWithCoreEffect:effect]];
   }
   return [effects copy];

@@ -1,6 +1,6 @@
 // ConversationKey (Plan 4 Task 6): the conversation identifier both peers
 // and the server agree on — lexicographic min + '\u{1f}' + max, exactly
-// linko-server's conversationKey (src/store.cpp) so receipts and syncs land
+// herald-server's conversationKey (src/store.cpp) so receipts and syncs land
 // on the same conversation on both sides.
 
 import Foundation

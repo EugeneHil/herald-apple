@@ -35,7 +35,7 @@ public protocol HTTPLogging: Sendable {
 /// os.Logger-backed default (subsystem from spec 4.3).
 public struct OSLogHTTPLogging: HTTPLogging {
     private let logger = Logger(
-        subsystem: "io.github.eugenehil.linko",
+        subsystem: "io.github.eugenehil.herald",
         category: "server-api"
     )
 

@@ -1,5 +1,5 @@
 // Invite link parsing (Plan 4 Task 5). The link the server CLI prints —
-// `linko://join?host=…&port=…[&pin=…]&code=…` — is the only carrier of the
+// `herald://join?host=…&port=…[&pin=…]&code=…` — is the only carrier of the
 // SPKI pin and the invite code. The pin is mandatory (a pin-less link would
 // mean trust-on-first-use — rejected, spec 6), the code is mandatory, the
 // port must parse into 1…65535, and unknown query parameters are ignored
@@ -8,8 +8,8 @@
 import Foundation
 
 public enum InviteLinkError: Error, Sendable, Equatable {
-    /// Not a `linko://join?…` URL (foreign scheme, missing query, junk).
-    case notALinkoLink
+    /// Not a `herald://join?…` URL (foreign scheme, missing query, junk).
+    case notAHeraldLink
     case missingHost
     case badHost
     case badPort
@@ -25,10 +25,10 @@ public struct InviteLink: Equatable, Sendable {
 
     public static func parse(_ raw: String) -> Result<InviteLink, InviteLinkError> {
         guard let components = URLComponents(string: raw),
-              components.scheme == "linko",
+              components.scheme == "herald",
               components.host == "join"
         else {
-            return .failure(.notALinkoLink)
+            return .failure(.notAHeraldLink)
         }
 
         // First occurrence wins; unknown parameters are simply skipped.

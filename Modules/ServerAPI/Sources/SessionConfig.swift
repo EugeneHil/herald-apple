@@ -52,12 +52,12 @@ public struct UserDefaultsWriter: DefaultsWriting, @unchecked Sendable {
 }
 
 public struct SessionConfigStore: Sendable {
-    public static let storageKey = "io.github.eugenehil.linko.session-config"
+    public static let storageKey = "io.github.eugenehil.herald.session-config"
     /// The device id under its own defaults key (part 2 / LNK-39): the
     /// registration's `Session.deviceId`, needed at every launch to build
     /// the SignalingClient and the Settings screen. Non-secret; the token
     /// stays in the Keychain (Review Focus 5).
-    public static let deviceIdKey = "io.github.eugenehil.linko.device-id"
+    public static let deviceIdKey = "io.github.eugenehil.herald.device-id"
 
     private let defaults: any DefaultsWriting
 

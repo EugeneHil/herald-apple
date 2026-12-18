@@ -23,7 +23,7 @@ public enum TransferError: Error, Equatable, Sendable {
     case tooLarge(bytes: Int64, cap: Int64)
     /// A digest did not match: `expected`/`actual` lowercase hex.
     case digestMismatch(expected: String, actual: String)
-    /// The download carried no X-Linko-Sha256 header, so the bytes cannot
+    /// The download carried no X-Herald-Sha256 header, so the bytes cannot
     /// be verified.
     case digestMissing
     /// The reassembled bytes never matched the manifest digest.

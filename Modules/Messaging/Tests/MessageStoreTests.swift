@@ -155,7 +155,7 @@ final class MessageStoreTests: XCTestCase {
     }
 
     func test_legacy_receipts_table_resets_to_split_watermarks() async throws {
-        let directory = NSTemporaryDirectory().appending("linko-store-\(UUID().uuidString)")
+        let directory = NSTemporaryDirectory().appending("herald-store-\(UUID().uuidString)")
         try FileManager.default.createDirectory(
             atPath: directory, withIntermediateDirectories: true
         )
@@ -273,7 +273,7 @@ final class MessageStoreTests: XCTestCase {
     // MARK: - Reopen (file-backed persistence)
 
     func test_store_survives_reopen() async throws {
-        let directory = NSTemporaryDirectory().appending("linko-store-\(UUID().uuidString)")
+        let directory = NSTemporaryDirectory().appending("herald-store-\(UUID().uuidString)")
         try FileManager.default.createDirectory(
             atPath: directory, withIntermediateDirectories: true
         )

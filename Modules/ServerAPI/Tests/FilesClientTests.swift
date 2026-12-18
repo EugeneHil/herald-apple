@@ -15,7 +15,7 @@ final class FilesClientTests: XCTestCase {
 
     func test_upload_streams_file_and_decodes_reply() async throws {
         let baseURL = try XCTUnwrap(URL(string: "https://server.example"))
-        let bytes = Data("linko file bytes".utf8)
+        let bytes = Data("herald file bytes".utf8)
         let fileURL = try makeTempFile(bytes: bytes)
         defer { try? FileManager.default.removeItem(at: fileURL) }
 
@@ -97,7 +97,7 @@ final class FilesClientTests: XCTestCase {
     func test_upload_missing_file_throws() async throws {
         let baseURL = try XCTUnwrap(URL(string: "https://server.example"))
         let missing = FileManager.default.temporaryDirectory
-            .appendingPathComponent("linko-missing-\(UUID().uuidString).bin")
+            .appendingPathComponent("herald-missing-\(UUID().uuidString).bin")
         let fake = TransportFake(status: 201)
         let client = FilesClient(baseURL: baseURL, transport: fake, tokens: tokens)
         try await tokens.save("tok-123")
@@ -121,7 +121,7 @@ final class FilesClientTests: XCTestCase {
         let fake = TransportFake(
             status: 200,
             body: body,
-            headers: ["X-Linko-Sha256": "cafebabe"]
+            headers: ["X-Herald-Sha256": "cafebabe"]
         )
         let client = FilesClient(baseURL: baseURL, transport: fake, tokens: tokens)
         try await tokens.save("tok-123")
@@ -186,7 +186,7 @@ final class FilesClientTests: XCTestCase {
     /// InputStream over it, so the bytes must exist before the call.
     private func makeTempFile(bytes: Data) throws -> URL {
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("linko-upload-\(UUID().uuidString).bin")
+            .appendingPathComponent("herald-upload-\(UUID().uuidString).bin")
         try bytes.write(to: url)
         return url
     }

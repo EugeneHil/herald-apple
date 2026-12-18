@@ -1,4 +1,4 @@
-# --- linko shared ignores (managed by linko-core/tooling/sync-shared.sh) ---
+# --- herald shared ignores (managed by herald-core/tooling/sync-shared.sh) ---
 # macOS
 .DS_Store
 # Xcode / Tuist
@@ -38,6 +38,6 @@ data/
 # Coverage
 *.profraw
 coverage/
-# --- end linko shared ignores ---
+# --- end herald shared ignores ---
 # Repo-local: Tuist's SwiftPM workspace (cloned checkouts, never committed)
 Tuist/.build/

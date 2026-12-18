@@ -1,5 +1,5 @@
 // Server transport tests (Plan 4 Task 11): streaming upload with digest
-// verification, download with the X-Linko-Sha256 check, and the cap
+// verification, download with the X-Herald-Sha256 check, and the cap
 // rejection that must happen before a single byte hits the network.
 
 @testable import FileTransfer
@@ -148,7 +148,7 @@ final class ServerTransferTests: XCTestCase {
             FilesTransportFake.CannedReply(
                 status: 200,
                 body: contents,
-                headers: ["X-Linko-Sha256": digest, "Content-Type": "application/octet-stream"]
+                headers: ["X-Herald-Sha256": digest, "Content-Type": "application/octet-stream"]
             )
         }
         let transfer = try ServerFileTransfer(files: makeFilesClient(transport))
@@ -176,7 +176,7 @@ final class ServerTransferTests: XCTestCase {
                 status: 200,
                 body: contents,
                 headers: [
-                    "X-Linko-Sha256":
+                    "X-Herald-Sha256":
                         "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
                 ]
             )

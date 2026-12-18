@@ -5,7 +5,7 @@
 
 ## Context
 
-Plan 1 (Tasks 6–7) required a day-one proof that a WebRTC call works between the owner's iPhone and Mac — directly on the LAN and over cellular through a TURN server on the Windows VPS — before any product code is written. The spike lives on `spike/LNK-3-webrtc-callkit` in `linko-apple` (throwaway, never merged); this ADR and `docs/turn-setup.md` are the only merged output.
+Plan 1 (Tasks 6–7) required a day-one proof that a WebRTC call works between the owner's iPhone and Mac — directly on the LAN and over cellular through a TURN server on the Windows VPS — before any product code is written. The spike lives on `spike/LNK-3-webrtc-callkit` in `herald-apple` (throwaway, never merged); this ADR and `docs/turn-setup.md` are the only merged output.
 
 ## Decision
 
@@ -15,7 +15,7 @@ Build the product on `stasel/WebRTC` (SPM binary, exact pin) with CallKit on iOS
 
 ### Spike A — WebRTC call with CallKit (Task 6)
 
-- `stasel/WebRTC` pinned to exactly **155.0.0** (revision `44f36788…`), Tuist 4.212.0, targets iOS 18 / macOS 15, bundle IDs `io.github.eugenehil.linko.spike(.mac)`. Free Personal Team provisioning was sufficient; declaring the `voip` background mode next to `audio` did **not** break installation.
+- `stasel/WebRTC` pinned to exactly **155.0.0** (revision `44f36788…`), Tuist 4.212.0, targets iOS 18 / macOS 15, bundle IDs `io.github.eugenehil.herald.spike(.mac)`. Free Personal Team provisioning was sufficient; declaring the `voip` background mode next to `audio` did **not** break installation.
 - Signaling is JSON over WebSocket with the message types `call | accept | offer | answer | ice | hangup | turn`; the relay forwards frames verbatim.
 - CallKit: `CXProvider` reports the incoming call; answering fulfills `CXAnswerCallAction`, configures `RTCAudioSession` and starts the session. `useManualAudio = true` with `isAudioEnabled` toggled in `provider(_:didActivate:)` / `didDeactivate:` works; mute goes through `CXSetMutedCallAction`; a remote hangup reports `.remoteEnded`.
 - Audio session: `playAndRecord` + `videoChat` with `.allowBluetoothHFP` (the deprecated `.allowBluetooth` must not be used), `.allowBluetoothA2DP`, `.defaultToSpeaker`.
