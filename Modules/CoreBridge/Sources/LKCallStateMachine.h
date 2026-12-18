@@ -1,5 +1,5 @@
-// Objective-C wrapper over the linko-core call state machine
-// (include/linko/call_state_machine.hpp): a pure, total transition table
+// Objective-C wrapper over the herald-core call state machine
+// (include/herald/call_state_machine.hpp): a pure, total transition table
 // from (CallState, CallEvent) to effects. The machine owns no clocks,
 // sockets or randomness — timer expiries arrive as events and message sends,
 // CallKit reports and ICE restarts leave as effects for the host to execute.
@@ -126,7 +126,7 @@ typedef NS_ENUM(NSInteger, LKEffectKind) {
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
-/// Value wrapper around linko::applyEvent: holds the current linko::CallState
+/// Value wrapper around herald::applyEvent: holds the current herald::CallState
 /// and produces the next state plus the effects the host must run.
 @interface LKCallStateMachine : NSObject
 - (instancetype)initWithState:(LKCallState *)state NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init(state:));

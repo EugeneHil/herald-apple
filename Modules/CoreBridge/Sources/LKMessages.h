@@ -1,5 +1,5 @@
-// Objective-C wrapper over the linko-core typed message bodies
-// (include/linko/messages.hpp): one class per protocol v1 body with typed
+// Objective-C wrapper over the herald-core typed message bodies
+// (include/herald/messages.hpp): one class per protocol v1 body with typed
 // properties, canonical JSON for building envelopes and a validating parser
 // for reading them. session.ping and session.pong carry empty bodies and
 // therefore have no class, mirroring the core. Every parse failure returns
@@ -37,7 +37,7 @@ typedef NS_ERROR_ENUM(LKBodyErrorDomain, LKBodyErrorCode){
 /// The body as canonical JSON, produced by the core's toBody().
 @property (nonatomic, readonly, copy) NSString *bodyJSON;
 
-/// linko::SessionHello::fromBody; nil plus an LKBodyErrorDomain error when the
+/// herald::SessionHello::fromBody; nil plus an LKBodyErrorDomain error when the
 /// body does not validate.
 + (nullable instancetype)fromBodyJSONString:(NSString *)bodyJSON
                                       error:(NSError **)error NS_SWIFT_NAME(from(bodyJSON:));

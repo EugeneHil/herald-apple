@@ -1,4 +1,4 @@
-# Linko — 1:1 Messenger with Audio/Video Calls and File Transfer — Design
+# Herald — 1:1 Messenger with Audio/Video Calls and File Transfer — Design
 
 Date: 2026‑10‑25 · Status: approved
 
@@ -8,7 +8,7 @@ Decision tags: **[owner]** — product owner's decision; **[proposed]** — assi
 
 ## 1. What and why
 
-**Linko** is a private 1:1 messenger for iPhone and Mac: text chat, audio and video calls, and file transfer, served by its own server. Calls are built on WebRTC with a custom signaling protocol over WebSocket; on iPhone they integrate with the system phone UI through CallKit.
+**Herald** is a private 1:1 messenger for iPhone and Mac: text chat, audio and video calls, and file transfer, served by its own server. Calls are built on WebRTC with a custom signaling protocol over WebSocket; on iPhone they integrate with the system phone UI through CallKit.
 
 The core of the product is call quality and transparency: the apps show live call statistics (bitrate, round‑trip time, packet loss, jitter, resolution, codec, ICE candidate type), adapt to the network and device state, and send a quality report for every call to the server. The signaling protocol and the call state machine live in a cross‑platform C++17 core shared by the server and both apps.
 
@@ -53,27 +53,27 @@ First release (v0.1): a small product with production‑grade architecture, aime
 - **Server runs on the Windows VPS [owner].** No domain → self‑signed certificate; the apps validate it with SPKI pinning **[proposed]**.
 - **TURN is required** for calls across NATs (iPhone on cellular). See §4.6.
 - **AI tooling budget:** Claude subscription + $100 of cloud session credits valid until Nov 5; no budget beyond that **[owner]**.
-- **Platforms:** iOS 18+ and macOS 15+ apps **[proposed]**; server on Windows; `linko-core` and `linko-server` also build on Linux as an **unofficial dev build only**, so cloud sessions can work on them; Linux is not in CI **[proposed]**.
+- **Platforms:** iOS 18+ and macOS 15+ apps **[proposed]**; server on Windows; `herald-core` and `herald-server` also build on Linux as an **unofficial dev build only**, so cloud sessions can work on them; Linux is not in CI **[proposed]**.
 - **GitHub, private repositories on the Free plan [owner].** Consequences: GitHub secret scanning / push protection are not available (paid add‑on), so secret protection relies on the three local and CI layers in §6; server‑side branch rulesets may not be enforceable, so branch rules are enforced by the local guard hook and by process (§5); Actions minutes are limited (2,000/month, macOS minutes count at a multiplier), so CI is budgeted (§8). Repositories can be made public later without changes.
 
 ## 4. Architecture
 
 ```
 ┌──────────────────────── iPhone / Mac (one Tuist workspace) ───────────────────────┐
-│ LinkoiOS app / LinkoMac app (SwiftUI, MVVM)                                       │
+│ HeraldiOS app / HeraldMac app (SwiftUI, MVVM)                                       │
 │   Feature modules: Onboarding · Chats · Conversation · Call · Settings            │
 │   ├─ Messaging (repository, GRDB store, outbox, sync)                             │
 │   ├─ Calls: CallCoordinator ─► CallEngine (WebRTC) ─► CallStats                    │
 │   │         └─ CallKitIntegration + AudioSession (iOS only)                        │
 │   ├─ FileTransfer (data channel P2P / HTTPS via server)                           │
 │   ├─ Signaling: WSS client, reconnect, SPKI pinning                               │
-│   ├─ CoreBridge (Obj‑C++) ─► LinkoCore (C++17)                                    │
+│   ├─ CoreBridge (Obj‑C++) ─► HeraldCore (C++17)                                    │
 │   └─ DesignSystem (generated tokens + components)                                 │
 └───────────────┬──────────────── WSS + HTTPS :443 ──────────────┬──────────────────┘
                 │                                                │ media / data (DTLS‑SRTP):
                 │                                                │ direct P2P, or relayed via TURN
 ┌───────────────▼──────────────── Windows VPS ───────────────────▼──────────────────┐
-│ linko-server (C++17) ─► LinkoCore (same code)          TURN server (§4.6)          │
+│ herald-server (C++17) ─► HeraldCore (same code)          TURN server (§4.6)          │
 │   ├─ /ws: signaling, chat, receipts, presence           UDP/TCP 3478 + relay ports │
 │   ├─ /api/v1/*: register, files, call reports, TURN credentials                   │
 │   ├─ SQLite: users, devices, invites, messages, files, call reports               │
@@ -82,11 +82,11 @@ First release (v0.1): a small product with production‑grade architecture, aime
 ```
 
 ### 4.1 Repositories and modules
-- `linko-core` — C++17 core + design tokens (§4.2, §4.8).
-- `linko-server` — signaling/messaging server and CLI (§4.5); `linko-core` as a git submodule pinned to a tag.
-- `linko-apple` — one Tuist workspace for the iOS and macOS apps (§4.3); `linko-core` as a git submodule pinned to a tag. This document lives in `linko-apple/docs/superpowers/specs/`; the other repos link to it from their README.
+- `herald-core` — C++17 core + design tokens (§4.2, §4.8).
+- `herald-server` — signaling/messaging server and CLI (§4.5); `herald-core` as a git submodule pinned to a tag.
+- `herald-apple` — one Tuist workspace for the iOS and macOS apps (§4.3); `herald-core` as a git submodule pinned to a tag. This document lives in `herald-apple/docs/superpowers/specs/`; the other repos link to it from their README.
 
-### 4.2 LinkoCore (C++17)
+### 4.2 HeraldCore (C++17)
 Pure C++17, no platform dependencies, CMake, GoogleTest, nlohmann/json via FetchContent at a pinned tag **[proposed]**.
 
 **Protocol v1** — JSON envelopes over WebSocket **[proposed; schema is extensible]**:
@@ -103,12 +103,12 @@ Pure C++17, no platform dependencies, CMake, GoogleTest, nlohmann/json via Fetch
 - **Message sync rules:** client‑generated message ids (UUID) make sends idempotent; the server assigns a per‑conversation monotonically increasing `seq`; a client syncs with "everything after seq N". Pure helpers for ordering, dedup and receipt state are in the core and shared.
 - Builds on macOS, Windows and (dev only) Linux via CMake presets.
 
-### 4.3 linko-apple — Tuist workspace [proposed]
+### 4.3 herald-apple — Tuist workspace [proposed]
 Multi‑module, every module is a framework with its own test target, built for iOS and macOS unless noted. DI via protocols and initializer injection (no DI container); a composition root per app wires everything.
 
 | Module | Responsibility |
 |---|---|
-| `LinkoCore` | prebuilt static library from the `linko-core` submodule (CMake pre‑build step or xcframework **[builder]**) |
+| `HeraldCore` | prebuilt static library from the `herald-core` submodule (CMake pre‑build step or xcframework **[builder]**) |
 | `CoreBridge` | Objective‑C++; the only place where Swift meets C++. Exposes `LKEnvelope`, `LKCallStateMachine`, `LKFileChunker` as Objective‑C types |
 | `Signaling` | WebSocket client over `URLSessionWebSocketTask`, SPKI pinning, auth, heartbeat, reconnect with jittered exponential backoff, `AsyncStream` of decoded envelopes |
 | `Messaging` | conversations and messages repository, local store (GRDB/SQLite **[proposed]**), outbox with retry, sync after reconnect, receipts |
@@ -119,20 +119,20 @@ Multi‑module, every module is a framework with its own test target, built for 
 | `FileTransfer` | in‑call P2P via the data channel (backpressure on `bufferedAmount`, progress, cancel, SHA‑256 check), outside calls via HTTPS upload/download |
 | `DesignSystem` | generated `Tokens.swift` + components (§4.8) |
 | Features: `Onboarding`, `Chats`, `Conversation`, `Call`, `Settings` | SwiftUI views + `@Observable @MainActor` view models; shared between platforms, platform‑specific views only where the platforms differ |
-| Apps: `LinkoiOS`, `LinkoMac` | composition roots, entitlements, Info.plist |
+| Apps: `HeraldiOS`, `HeraldMac` | composition roots, entitlements, Info.plist |
 
 - **Adaptation policy [proposed]:** a pure, unit‑tested function from (network type, Low Data Mode, thermal state, measured loss/RTT) to (max bitrate, max resolution/fps, audio‑only); applied through `RTCRtpSender` encoding parameters.
 - **Network changes:** `NWPathMonitor` → ICE restart via the state machine; the call should survive a Wi‑Fi ↔ cellular switch.
-- Logging via `Logger` (subsystem `…linko`); SDP, ICE credentials, tokens and message bodies are never logged.
+- Logging via `Logger` (subsystem `…herald`); SDP, ICE credentials, tokens and message bodies are never logged.
 
 ### 4.4 WebRTC dependency [owner]
 Prebuilt binary `stasel/WebRTC` (xcframework for iOS and macOS) via Swift Package Manager, **pinned to an exact version with the SPM checksum** (no `latest` branch); upgrades go through a PR with an ADR note. Supported codecs: Opus for audio; VP8 default, H.264 where hardware encoding helps battery **[builder: measure]**.
 
-### 4.5 linko-server (C++17)
+### 4.5 herald-server (C++17)
 - **Stack [proposed]:** Boost.Beast/Asio (HTTPS and WSS on one port), OpenSSL, SQLite, nlohmann/json; vcpkg manifest on Windows. Code avoids WinAPI except where a store or service wrapper requires it.
 - **Port:** 443 if free on the VPS, otherwise a configured port **[builder: check the VPS]**.
-- **Accounts [owner]:** invite codes only. `linko-server invite create [--user <name>]` prints a one‑time code (expires in 24 h **[proposed]**). The app registers with code + username and receives a random device token (shown once, stored hashed with SHA‑256 on the server, in the Keychain on the device). Contacts are found by username. **One device per user in v0.1 [proposed]:** registering with a new invite for an existing username revokes the previous device (its socket is closed); the new device syncs the full history from `seq 0`. Multi‑device fan‑out is roadmap.
-- **Invite link and pin [proposed]:** `invite create` prints one `linko://join?host=…&port=…&pin=<SPKI>&code=…` link (and a QR in the terminal). Onboarding accepts only this link (paste or scan), so the very first request is already pinned; there is no trust‑on‑first‑use. `device list/revoke`, `user list` in the CLI; revocation takes effect immediately (open sockets are closed).
+- **Accounts [owner]:** invite codes only. `herald-server invite create [--user <name>]` prints a one‑time code (expires in 24 h **[proposed]**). The app registers with code + username and receives a random device token (shown once, stored hashed with SHA‑256 on the server, in the Keychain on the device). Contacts are found by username. **One device per user in v0.1 [proposed]:** registering with a new invite for an existing username revokes the previous device (its socket is closed); the new device syncs the full history from `seq 0`. Multi‑device fan‑out is roadmap.
+- **Invite link and pin [proposed]:** `invite create` prints one `herald://join?host=…&port=…&pin=<SPKI>&code=…` link (and a QR in the terminal). Onboarding accepts only this link (paste or scan), so the very first request is already pinned; there is no trust‑on‑first‑use. `device list/revoke`, `user list` in the CLI; revocation takes effect immediately (open sockets are closed).
 - **Endpoints:**
 
   | Path | Caller | Purpose |
@@ -145,13 +145,13 @@ Prebuilt binary `stasel/WebRTC` (xcframework for iOS and macOS) via Swift Packag
   | `GET /api/v1/users?prefix=` | app | find contacts by username |
 
 - **Server logic:** routes signaling between the two parties of a call and keeps a call registry built on the core state machine (busy detection, ring timeout, cleanup when a socket drops); stores messages and assigns `seq`; delivers on connect; tracks presence (online if a socket is open).
-- **Calls analytics [proposed]:** `linko-server calls list|show <id>` prints duration, setup time, candidate type, average/peak RTT, loss, bitrate and end reason from the stored reports.
+- **Calls analytics [proposed]:** `herald-server calls list|show <id>` prints duration, setup time, candidate type, average/peak RTT, loss, bitrate and end reason from the stored reports.
 - **Storage:** SQLite file in the data directory; files on disk under the data directory, named by id; schema migrations versioned.
 - **Limits:** frames ≤ 64 KiB, per‑connection message rate limit, failed‑auth throttling per address, max sockets per device.
 - **Config:** JSON file + environment variables (env wins); only `config.example.json` is committed (§6).
 
 ### 4.6 TURN / STUN [proposed]
-- A TURN server on the same VPS provides STUN and relay (UDP 3478, TCP 3478, a small relay port range). Authentication uses the **TURN REST API scheme**: the TURN server and `linko-server` share a static secret; the app receives only `username = "<expiry>:<user>"`, `credential = base64(HMAC‑SHA1(secret, username))` with a short lifetime (1 h).
+- A TURN server on the same VPS provides STUN and relay (UDP 3478, TCP 3478, a small relay port range). Authentication uses the **TURN REST API scheme**: the TURN server and `herald-server` share a static secret; the app receives only `username = "<expiry>:<user>"`, `credential = base64(HMAC‑SHA1(secret, username))` with a short lifetime (1 h).
 - Candidate: **coturn** with `use-auth-secret`/`static-auth-secret`. coturn ships no Windows binaries but documents a native MSVC/CMake build; the day‑one spike decides how it runs on the VPS (native MSVC build via vcpkg first, WSL2 as the fallback) **[builder: spike]**.
 - TLS for TURN (`turns:` on 5349) is roadmap.
 
@@ -164,12 +164,12 @@ Mockup A "Native Calm" (Apple‑native greys, iOS blue accent, glass controls), 
 - States: offline/reconnecting banner, call reconnecting, permission denied (camera/microphone), invite invalid/expired.
 
 ### 4.8 Design system [owner]
-- Single source of truth: `linko-core/design-tokens/tokens.json` — semantic colors (light/dark), typography, spacing, radii, control sizes.
+- Single source of truth: `herald-core/design-tokens/tokens.json` — semantic colors (light/dark), typography, spacing, radii, control sizes.
 - Generator `generate.py` (Python 3, stdlib only) → `Tokens.swift` in `DesignSystem`; the generated file is committed and CI checks it is up to date.
 - SwiftUI components with `#Preview` in light and dark mode: `Avatar`, `ChatRow`, `MessageBubble`, `FileBubble`, `ReceiptLabel`, `CallControlsTray`, `CallControlButton`, `StatsOverlay`, `Banner`, `LKButton`.
 
 ## 5. Repositories & branching [owner]
-- `linko-core` — CI: macOS + Windows. `linko-apple` — CI: macOS (iOS Simulator + macOS tests). `linko-server` — CI: Windows + macOS.
+- `herald-core` — CI: macOS + Windows. `herald-apple` — CI: macOS (iOS Simulator + macOS tests). `herald-server` — CI: Windows + macOS.
 - Branches: `main`, `develop`. Work goes into `feature/LNK-<n>-<slug>` (also `fix/…`, `chore/…`, `docs/…`, `spike/…`); PRs target **`develop`**, never `main`. Releases: PR `develop → main` + tag `vX.Y.Z`.
 - Protection on `main`/`develop`: PR only, green CI required, linear history on `develop`, no force push, no deletion. Enforced by the guard hook (no commit/push to `main`/`develop`, no force push, no skipped hooks) and by merging only through `gh pr merge` after green checks. The bootstrap script also tries to apply GitHub rulesets and reports clearly if the plan does not allow them **[proposed]**.
 - Conventional Commits (checked by a commit‑msg hook), PR template, CODEOWNERS, Dependabot.
@@ -179,7 +179,7 @@ Mockup A "Native Calm" (Apple‑native greys, iOS blue accent, glass controls), 
 
 | Secret | Where it lives | Never |
 |---|---|---|
-| Server TLS private key | generated **on the VPS** by `linko-server cert generate`; file ACL owner‑only; path via config/env | copied off the VPS, committed, logged |
+| Server TLS private key | generated **on the VPS** by `herald-server cert generate`; file ACL owner‑only; path via config/env | copied off the VPS, committed, logged |
 | TURN shared secret | VPS only: env var / gitignored local config of the server and the TURN server | sent to apps (apps get only short‑lived HMAC credentials) |
 | Device tokens | device Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, not synchronizable); server stores only SHA‑256 hashes | `UserDefaults`, files, logs, crash reports |
 | Invite codes | printed once by the CLI; stored hashed; single use; expire | committed or logged |
@@ -193,7 +193,7 @@ Mockup A "Native Calm" (Apple‑native greys, iOS blue accent, glass controls), 
 
 ## 7. TDD, quality, strict rules [owner]
 - TDD is mandatory (superpowers:test-driven-development): test first, then code.
-- Coverage gates in CI: `linko-core` ≥ 90 % lines; Swift logic (view models, coordinators, repositories, adaptation policy, stats derivation) ≥ 80 %; server logic ≥ 80 %.
+- Coverage gates in CI: `herald-core` ≥ 90 % lines; Swift logic (view models, coordinators, repositories, adaptation policy, stats derivation) ≥ 80 %; server logic ≥ 80 %.
 - **Swift Concurrency only [owner]:** async/await, actors, `AsyncStream`/`AsyncSequence`, `Task`, structured concurrency. No GCD, `OperationQueue`, completion handlers or Combine in our own code. Callback/delegate APIs (WebRTC delegates on WebRTC's own threads, `CXProviderDelegate`, `URLSessionWebSocketTask`, `NWPathMonitor`, `AVAudioSession` notifications) are wrapped once at the boundary into `AsyncStream`s or continuations. Shared mutable state lives in actors or `Synchronization.Mutex`. UI state is `@MainActor`. Where an Apple API demands a synchronous answer (e.g. a CallKit action must be fulfilled or failed), the boundary adapter does exactly that and nothing more.
 - Warnings are errors: Swift 6 language mode, strict concurrency `complete`; `-Wall -Wextra -Wpedantic -Werror` (MSVC `/W4 /WX`); clang-tidy + clang-format; SwiftLint `--strict` + SwiftFormat `--lint`.
 - Each repo has a `CLAUDE.md`: stack, build/test commands, rules (TDD, branching, no secrets, no new dependencies without an ADR, no force unwraps / `try!`). Short ADRs in `docs/adr/`.
@@ -202,16 +202,16 @@ Mockup A "Native Calm" (Apple‑native greys, iOS blue accent, glass controls), 
 ## 8. Automation
 - **Local:** superpowers pipeline — writing-plans → subagent-driven-development (each task on its own branch) → code review → PR to `develop` via `gh`.
 - **Models [proposed]:** implementation by Sonnet; planning and review by Opus.
-- **Cloud sessions [proposed]:** only `linko-core` and `linko-server` tasks (Linux dev build).
+- **Cloud sessions [proposed]:** only `herald-core` and `herald-server` tasks (Linux dev build).
 - **GitHub Actions:** build, tests, coverage, linters, gitleaks, design‑token freshness, `tuist graph` artifact; Dependabot for Actions and submodules.
-- **CI minutes budget [proposed]:** gitleaks and Linux‑able jobs run on `ubuntu-latest` (cheapest); macOS jobs run only on pull requests to `develop`/`main` (not on every push), with Tuist/SPM/CMake caches and path filters; Windows jobs only for `linko-core` and `linko-server`. Full local test runs (`scripts/ci-local.sh` per repo) are required before opening a PR so CI rarely has to rerun.
+- **CI minutes budget [proposed]:** gitleaks and Linux‑able jobs run on `ubuntu-latest` (cheapest); macOS jobs run only on pull requests to `develop`/`main` (not on every push), with Tuist/SPM/CMake caches and path filters; Windows jobs only for `herald-core` and `herald-server`. Full local test runs (`scripts/ci-local.sh` per repo) are required before opening a PR so CI rarely has to rerun.
 - **VPS preparation (plan task, done together with the owner):** firewall rules for the server port, TURN 3478 UDP/TCP and the relay range; TLS cert generated on the VPS and SPKI pin computed; server and TURN registered as Windows services.
-- **Server deployment:** on tag `vX.Y.Z` in `linko-server` → build on `windows-latest` → deploy over SSH with the deploy key from the protected environment → restart the service. No self‑hosted runner.
+- **Server deployment:** on tag `vX.Y.Z` in `herald-server` → build on `windows-latest` → deploy over SSH with the deploy key from the protected environment → restart the service. No self‑hosted runner.
 
 ## 9. Plan series [proposed]
 1. **Foundation:** three repos, rulesets, secret‑guard layers, CI skeletons, `CLAUDE.md`s, ADR‑0000, and a **day‑one spike**: WebRTC video call iPhone ↔ Mac with CallKit on free provisioning, via a throwaway signaling relay, plus TURN on the VPS. Findings go into an ADR.
-2. **linko-core:** protocol, state machine, chunking, sync helpers, design tokens.
-3. **linko-server** and 4. **linko-apple** — in parallel after 2.
+2. **herald-core:** protocol, state machine, chunking, sync helpers, design tokens.
+3. **herald-server** and 4. **herald-apple** — in parallel after 2.
 
 ## 10. v0.1 acceptance scenario [proposed]
 1. **Setup:** on the VPS `invite create` twice; the Mac registers as `eugene`, the iPhone as `anna`. They find each other by username.
@@ -221,12 +221,12 @@ Mockup A "Native Calm" (Apple‑native greys, iOS blue accent, glass controls), 
 5. **Network change:** the iPhone turns Wi‑Fi on mid‑call → ICE restart; media resumes within ≤ 5 s without hanging up.
 6. **Audio:** switch to speaker and back from the call screen; mute from the CallKit screen is reflected in the app; after hangup the microphone indicator turns off.
 7. **File via server:** with the iPhone app closed, the Mac sends a file; it is delivered when the app opens.
-8. **Server failure mid‑call:** stop the `linko-server` service (TURN keeps running) during a call → media continues; hangup still works via the data channel; after restart the apps reconnect (backoff) and pending messages flow.
-9. **Analytics:** `linko-server calls list` shows both calls with setup time, candidate type, RTT, loss and end reason.
+8. **Server failure mid‑call:** stop the `herald-server` service (TURN keeps running) during a call → media continues; hangup still works via the data channel; after restart the apps reconnect (backoff) and pending messages flow.
+9. **Analytics:** `herald-server calls list` shows both calls with setup time, candidate type, RTT, loss and end reason.
 10. **Code walkthrough:** Tuist module graph, green CI in all three repos, README with diagram and roadmap.
 
 ## 11. Left to the builder
-- How the CMake build of `LinkoCore` plugs into Tuist (pre‑build script vs. xcframework).
+- How the CMake build of `HeraldCore` plugs into Tuist (pre‑build script vs. xcframework).
 - Exact layout of Settings, Onboarding and the Mac window within mockup A.
 - Concrete dependency versions — latest stable at start time, pinned.
 - Bundle ID prefix (owner's GitHub handle) and the `LNK` ticket numbering.

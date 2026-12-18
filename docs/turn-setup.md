@@ -2,7 +2,7 @@
 
 Proven during the LNK-3 spike (findings: `docs/adr/0001-webrtc-callkit-turn-spike.md`). Everything runs on the VPS in PowerShell unless noted. The shared secret never leaves the VPS; `<vps-ip>` below is the VPS public address.
 
-The scripts referenced here live on the `spike/LNK-3-webrtc-callkit` branch of this repository: `Spike/turn/setup-turn.ps1`, `Spike/turn/turn-cred.ps1`, `Spike/relay/relay.ps1`.
+`Scripts/win/setup-turn.ps1` and `Scripts/win/turn-cred.ps1` are tracked on `develop` (imported from the LNK-3 spike with the Herald rename applied). The throwaway signaling relay `relay.ps1` stays spike-only: `Spike/relay/relay.ps1` on the `spike/LNK-3-webrtc-callkit` branch.
 
 ## 1. Build coturn (native, MSVC)
 
@@ -18,11 +18,11 @@ powershell -ExecutionPolicy Bypass -File setup-turn.ps1 -PublicIp <vps-ip>
 
 What it does:
 
-- First run generates `turnserver.conf` with a 32-byte hex secret from a CSPRNG (hex, not Base64: no look-alike characters for the config parser). Reruns keep the existing secret. The config gets an owner-only ACL (Administrators and SYSTEM). This secret is the single source of truth: copy the same hex into the linko-server config's `turnSecret` (`linko-server/docs/deploy.md` §3) — copy-paste only, never retype.
+- First run generates `turnserver.conf` with a 32-byte hex secret from a CSPRNG (hex, not Base64: no look-alike characters for the config parser). Reruns keep the existing secret. The config gets an owner-only ACL (Administrators and SYSTEM). This secret is the single source of truth: copy the same hex into the herald-server config's `turnSecret` (`herald-server/docs/deploy.md` §3) — copy-paste only, never retype.
 - Opens Windows Firewall rules: UDP 3478, TCP 3478, UDP 49160–49200 (inbound).
 - Starts `turnserver.exe` hidden. coturn on Windows does not resolve a drive-letter absolute path after `-c`, so the script passes the config name relative to the working directory.
 
-**No Windows service in v0.1.** `setup-turn.ps1` starts `turnserver.exe` inside the current RDP/SSH session and nothing registers it as a Windows service, so coturn dies when that session closes (the spike deliberately skipped persistence). Keep the session open for the whole scenario window and check `tasklist | findstr turnserver` before relying on TURN. Registering a proper `LinkoTurn` service (spec §8's "server and TURN registered as Windows services") is roadmap, not done here.
+**No Windows service in v0.1.** `setup-turn.ps1` starts `turnserver.exe` inside the current RDP/SSH session and nothing registers it as a Windows service, so coturn dies when that session closes (the spike deliberately skipped persistence). Keep the session open for the whole scenario window and check `tasklist | findstr turnserver` before relying on TURN. Registering a proper `HeraldTurn` service (spec §8's "server and TURN registered as Windows services") is roadmap, not done here.
 
 Generated config (the options that mattered):
 
@@ -33,7 +33,7 @@ relay-ip=<vps-ip>
 external-ip=<vps-ip>
 min-port=49160
 max-port=49200
-realm=linko
+realm=herald
 use-auth-secret
 static-auth-secret=<generated on the VPS, never printed>
 fingerprint

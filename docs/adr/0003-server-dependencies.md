@@ -1,17 +1,17 @@
-# ADR-0003: linko-server dependencies (Boost.Beast, OpenSSL, SQLite3)
+# ADR-0003: herald-server dependencies (Boost.Beast, OpenSSL, SQLite3)
 
 - Status: accepted
 - Date: 2026-11-15
 
 ## Context
 
-`linko-server` needs HTTP + WebSocket with TLS on one port, storage, and crypto helpers — capabilities `linko-core` deliberately does not carry (design spec §4.5). The server product runs on Windows (the VPS); macOS and Linux are development hosts only. `linko-core` arrives as a git submodule pinned to tag `v0.1.0` and brings its own dependency set via FetchContent (ADR-0002: GoogleTest `v1.18.0`, nlohmann/json `v3.12.0`).
+`herald-server` needs HTTP + WebSocket with TLS on one port, storage, and crypto helpers — capabilities `herald-core` deliberately does not carry (design spec §4.5). The server product runs on Windows (the VPS); macOS and Linux are development hosts only. `herald-core` arrives as a git submodule pinned to tag `v0.1.0` and brings its own dependency set via FetchContent (ADR-0002: GoogleTest `v1.18.0`, nlohmann/json `v3.12.0`).
 
 ## Decision
 
 Boost.Beast (which brings Boost.Asio), OpenSSL and SQLite3, resolved per host:
 
-- **Windows (product): vcpkg manifest** (`linko-server/vcpkg.json`) with exact version pins and a pinned `builtin-baseline`:
+- **Windows (product): vcpkg manifest** (`herald-server/vcpkg.json`) with exact version pins and a pinned `builtin-baseline`:
 
   | Dependency | Version | Port-version |
   |---|---|---|
@@ -31,7 +31,7 @@ Boost.Beast (which brings Boost.Asio), OpenSSL and SQLite3, resolved per host:
 ## Consequences
 
 - **No new package-manager surface on Windows beyond vcpkg itself**; the manifest mode (`vcpkg.json` + `builtin-baseline`) makes CI and local builds resolve identical versions.
-- **nlohmann/json is not re-declared** here: it arrives transitively through the `linko_core` CMake target, which links it `PUBLIC` (ADR-0002). The server's headers may keep using it without a second copy in `vcpkg.json`.
-- **qrcodegen is vendored**, not packaged: the terminal QR code for `invite create` links (spec §4.5) comes from a vendored single-purpose copy of Nayuki's QR-Code-generator (MIT) under `linko-server/vendor/`, pinned to an exact release — same pattern as `linko-core`'s vendored SHA-256 (recorded in ADR-0002's consequences). No vcpkg port needed.
-- **Hashing stays with the core**: device tokens and invite codes are hashed with `linko::sha256Hex`; the server does not introduce a second digest implementation.
+- **nlohmann/json is not re-declared** here: it arrives transitively through the `herald_core` CMake target, which links it `PUBLIC` (ADR-0002). The server's headers may keep using it without a second copy in `vcpkg.json`.
+- **qrcodegen is vendored**, not packaged: the terminal QR code for `invite create` links (spec §4.5) comes from a vendored single-purpose copy of Nayuki's QR-Code-generator (MIT) under `herald-server/vendor/`, pinned to an exact release — same pattern as `herald-core`'s vendored SHA-256 (recorded in ADR-0002's consequences). No vcpkg port needed.
+- **Hashing stays with the core**: device tokens and invite codes are hashed with `herald::sha256Hex`; the server does not introduce a second digest implementation.
 - Upgrading any of the three libraries goes through a PR that updates `vcpkg.json` (and this ADR's table).

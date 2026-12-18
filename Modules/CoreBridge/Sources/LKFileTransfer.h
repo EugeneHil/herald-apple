@@ -1,5 +1,5 @@
-// Objective-C wrapper over the linko-core file chunking and reassembly API
-// (include/linko/file_transfer.hpp): the manifest, the wire framing of a
+// Objective-C wrapper over the herald-core file chunking and reassembly API
+// (include/herald/file_transfer.hpp): the manifest, the wire framing of a
 // single chunk, the reassembly state machine and the ack tracker. This
 // framework is the only Objective-C++ surface in the repo; every C++ error
 // path returns nil here and no C++ exception ever crosses the boundary.
@@ -8,7 +8,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// linko::FileManifest — what a file looks like before any byte moves.
+/// herald::FileManifest — what a file looks like before any byte moves.
 /// sha256Hex is the lowercase hex digest of the whole file. All fields are
 /// immutable, so the object is safe to cross actor boundaries (Task 11
 /// hands manifests into the transfer actors).
@@ -27,7 +27,7 @@ NS_SWIFT_SENDABLE
                    chunkSize:(uint32_t)chunkSize
                   chunkCount:(uint32_t)chunkCount NS_DESIGNATED_INITIALIZER;
 
-/// linko::makeManifest: computes chunkCount = ceil(size / chunkSize); an
+/// herald::makeManifest: computes chunkCount = ceil(size / chunkSize); an
 /// empty file yields chunkCount 0; a chunkSize of 0 falls back to the core's
 /// kDefaultChunkSize (16 KiB).
 + (instancetype)makeWithName:(NSString *)name
@@ -39,7 +39,7 @@ NS_SWIFT_SENDABLE
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
-/// linko::ChunkFrame — a parsed chunk frame; fileId is the raw 16 bytes from
+/// herald::ChunkFrame — a parsed chunk frame; fileId is the raw 16 bytes from
 /// the wire. Immutable like the manifest, so it may cross actors too.
 NS_SWIFT_SENDABLE
 @interface LKChunkFrame : NSObject
@@ -51,7 +51,7 @@ NS_SWIFT_SENDABLE
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
-/// Stateless framing helpers over linko::frameChunk and linko::parseChunkFrame.
+/// Stateless framing helpers over herald::frameChunk and herald::parseChunkFrame.
 @interface LKFileChunker : NSObject
 /// Frames `payload` as chunk `index` of `fileId`. Returns nil when fileId is
 /// not exactly 16 bytes (the core answers an empty vector, which cannot be a
@@ -75,7 +75,7 @@ typedef NS_ENUM(NSInteger, LKAddResult) {
     LKAddResultUnexpected,
 };
 
-/// linko::Reassembler — reassembles one file from its chunks. Chunks may
+/// herald::Reassembler — reassembles one file from its chunks. Chunks may
 /// arrive in any order; the assembled bytes are handed out only when every
 /// index is present AND the SHA-256 of the assembly equals the manifest
 /// digest (incomplete or corrupt yields nil, never wrong bytes).
@@ -102,7 +102,7 @@ typedef NS_ENUM(NSInteger, LKAddResult) {
 @property (nonatomic, readonly) uint32_t nextIndexNeeded;
 @end
 
-/// linko::AckTracker — tracks which chunks the receiver has acknowledged, so
+/// herald::AckTracker — tracks which chunks the receiver has acknowledged, so
 /// a sender resuming after a drop continues from the resume point: the first
 /// chunk index that has not been acknowledged.
 @interface LKAckTracker : NSObject

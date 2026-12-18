@@ -1,6 +1,6 @@
-// LKFileTransfer implementation: Objective-C++ over linko::makeManifest,
-// linko::frameChunk, linko::parseChunkFrame, linko::Reassembler and
-// linko::AckTracker (include/linko/file_transfer.hpp, submodule tag v0.1.0).
+// LKFileTransfer implementation: Objective-C++ over herald::makeManifest,
+// herald::frameChunk, herald::parseChunkFrame, herald::Reassembler and
+// herald::AckTracker (include/herald/file_transfer.hpp, submodule tag v0.1.0).
 // Total conversions only: every C++ error path returns nil, and no C++
 // exception ever escapes this file.
 
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include <linko/file_transfer.hpp>
+#include <herald/file_transfer.hpp>
 
 // Readwrite class extensions and the private initializers: instances are
 // only created through the wrapper entry points.
@@ -86,7 +86,7 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
                         size:(uint64_t)size
                    sha256Hex:(NSString *)sha256Hex
                    chunkSize:(uint32_t)chunkSize {
-  const linko::FileManifest manifest = linko::makeManifest(
+  const herald::FileManifest manifest = herald::makeManifest(
       StdStringFromNSString(name), size, StdStringFromNSString(sha256Hex),
       chunkSize);
   return [[LKFileManifest alloc]
@@ -120,7 +120,7 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
                            index:(uint32_t)index
                          payload:(NSData *)payload {
   const std::vector<uint8_t> frame =
-      linko::frameChunk(RawBytesFromNSData(fileId), index,
+      herald::frameChunk(RawBytesFromNSData(fileId), index,
                         BytesFromNSData(payload));
   if (frame.empty()) {
     // A real frame is at least the 25-byte header; empty means the core
@@ -131,8 +131,8 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
 }
 
 + (LKChunkFrame *)parseFrame:(NSData *)frame {
-  const std::optional<linko::ChunkFrame> parsed =
-      linko::parseChunkFrame(BytesFromNSData(frame));
+  const std::optional<herald::ChunkFrame> parsed =
+      herald::parseChunkFrame(BytesFromNSData(frame));
   if (!parsed.has_value()) {
     return nil;
   }
@@ -146,12 +146,12 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
 @end
 
 @implementation LKFileReassembler {
-  std::optional<linko::Reassembler> _core;
+  std::optional<herald::Reassembler> _core;
 }
 
 - (instancetype)initWithManifest:(LKFileManifest *)manifest {
   if ((self = [super init])) {
-    const linko::FileManifest coreManifest{
+    const herald::FileManifest coreManifest{
         StdStringFromNSString(manifest.name),
         manifest.size,
         StdStringFromNSString(manifest.sha256Hex),
@@ -167,14 +167,14 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
   if (!_core.has_value()) {
     return LKAddResultUnexpected;
   }
-  const linko::AddResult result =
+  const herald::AddResult result =
       _core->addChunk(index, BytesFromNSData(payload));
   switch (result) {
-  case linko::AddResult::Accepted:
+  case herald::AddResult::Accepted:
     return LKAddResultAccepted;
-  case linko::AddResult::Duplicate:
+  case herald::AddResult::Duplicate:
     return LKAddResultDuplicate;
-  case linko::AddResult::Unexpected:
+  case herald::AddResult::Unexpected:
     return LKAddResultUnexpected;
   }
   return LKAddResultUnexpected;
@@ -200,7 +200,7 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
 @end
 
 @implementation LKAckTracker {
-  linko::AckTracker _core;
+  herald::AckTracker _core;
 }
 
 - (void)ackWithIndex:(uint32_t)index {

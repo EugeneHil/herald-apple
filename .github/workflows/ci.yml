@@ -1,4 +1,4 @@
-# CI for linko-apple (Plan 4 Task 14, LNK-40): reuses the hardened
+# CI for herald-apple (Plan 4 Task 14, LNK-40): reuses the hardened
 # Scripts/ci-local.sh battery — every test invocation fails loudly on the
 # hollow gate ("no tests to run" or a missing "Executed N tests" summary,
 # the November 2026 PR-#24 incident), the design-token freshness check runs
@@ -120,5 +120,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-      - name: Design-token freshness (external/linko-core generator --check)
+      - name: Design-token freshness (external/herald-core generator --check)
         run: Scripts/check-tokens.sh

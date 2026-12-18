@@ -1,29 +1,29 @@
-# Linko Server Implementation Plan (Plan 3 of 4)
+# Herald Server Implementation Plan (Plan 3 of 4)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build `linko-server` — the Windows signaling/messaging server: invite-only accounts, HTTPS + WSS on one port, chat with offline delivery and receipts, call routing through a registry on the core state machine, server-side file transfer, TURN credentials, call reports, and the admin CLI.
+**Goal:** Build `herald-server` — the Windows signaling/messaging server: invite-only accounts, HTTPS + WSS on one port, chat with offline delivery and receipts, call routing through a registry on the core state machine, server-side file transfer, TURN credentials, call reports, and the admin CLI.
 
-**Architecture:** One Boost.Beast/Asio TLS listener serves `/api/v1/*` and upgrades `/ws` to WebSocket. Protocol handling is thin: every frame goes through `linko-core`'s `parseEnvelope` and typed bodies, and call-lifecycle decisions come from the core state machine — the server adds routing, storage, timers and auth around the pure core. Storage is SQLite behind one `Store` class with versioned migrations; the TLS key and TURN secret exist only on the host (env / gitignored local config). `linko-core` is consumed as a submodule pinned to tag `v0.1.0`.
+**Architecture:** One Boost.Beast/Asio TLS listener serves `/api/v1/*` and upgrades `/ws` to WebSocket. Protocol handling is thin: every frame goes through `herald-core`'s `parseEnvelope` and typed bodies, and call-lifecycle decisions come from the core state machine — the server adds routing, storage, timers and auth around the pure core. Storage is SQLite behind one `Store` class with versioned migrations; the TLS key and TURN secret exist only on the host (env / gitignored local config). `herald-core` is consumed as a submodule pinned to tag `v0.1.0`.
 
-**Tech Stack:** C++17, Boost.Beast/Asio, OpenSSL, SQLite3, nlohmann/json and the protocol/state machine via the `linko-core` submodule, GoogleTest, CMake ≥ 3.28 with presets, vcpkg manifest on Windows / Homebrew on macOS, vendored qrcodegen for terminal QR codes.
+**Tech Stack:** C++17, Boost.Beast/Asio, OpenSSL, SQLite3, nlohmann/json and the protocol/state machine via the `herald-core` submodule, GoogleTest, CMake ≥ 3.28 with presets, vcpkg manifest on Windows / Homebrew on macOS, vendored qrcodegen for terminal QR codes.
 
-**Spec:** `linko-apple/docs/superpowers/specs/2026-10-25-linko-design.md` (§4.5 linko-server, §4.6 TURN, §6 secrets, §7 quality gates, §8 automation).
+**Spec:** `herald-apple/docs/superpowers/specs/2026-10-25-herald-design.md` (§4.5 herald-server, §4.6 TURN, §6 secrets, §7 quality gates, §8 automation).
 
-**Plan series:** 1 Foundation (done) → 2 linko-core (done) → **3 linko-server (this)** → 4 linko-apple (after, or in parallel with, this plan).
+**Plan series:** 1 Foundation (done) → 2 herald-core (done) → **3 herald-server (this)** → 4 herald-apple (after, or in parallel with, this plan).
 
 **Tickets:** this plan document is LNK-14; Tasks 1–11 are LNK-15…LNK-25.
 
 ## Global Constraints
 
 - C++17. Boost.Beast/Asio, OpenSSL, SQLite3 via vcpkg manifest on Windows (exact versions, `builtin-baseline` pinned) and Homebrew on macOS — ADR-0003 records the split and the macOS version-exactness trade-off.
-- `linko-core` as submodule `external/linko-core` pinned to tag `v0.1.0` (released from develop HEAD 7763608 in Task 1).
+- `herald-core` as submodule `external/herald-core` pinned to tag `v0.1.0` (released from develop HEAD 7763608 in Task 1).
 - Warnings are errors: `-Wall -Wextra -Wpedantic -Werror`, MSVC `/W4 /WX`; clang-format + clang-tidy (spec §7).
 - TDD: the failing test is written and watched first. Coverage gate: ≥ 80 % lines of server logic (`src/`) (spec §7).
 - Secrets: TLS key and TURN shared secret only via env / gitignored local config; `config.example.json` committed with placeholders. Never log tokens, invite codes, `Authorization`, message bodies, SDP or ICE credentials; the request log line is address, method, path without query, status, duration (spec §6, §4.5).
 - No WinAPI outside thin wrappers for the file ACL and the Windows service (spec §4.5).
 - Accounts: invite-only, one device per user; registering for an existing username revokes the previous device and closes its socket (spec §4.5).
-- Every endpoint except `POST /api/v1/register` requires `Authorization: Bearer <device token>`; tokens are stored only as SHA-256 hashes (core `linko::sha256Hex`).
+- Every endpoint except `POST /api/v1/register` requires `Authorization: Bearer <device token>`; tokens are stored only as SHA-256 hashes (core `herald::sha256Hex`).
 - Branches `feature/LNK-<n>-<slug>` → PR to `develop`; Conventional Commits; English docs; new dependencies need ADR-0003.
 - Scope cuts applied per spec §1 order: deployment by hand via the documented script (tag-triggered CI deploy is roadmap); the `calls` CLI is kept but marked cut candidate #2.
 
@@ -37,25 +37,25 @@
 
 ---
 
-### Task 1: linko-core v0.1.0 release, server skeleton, ADR-0003 (LNK-15)
+### Task 1: herald-core v0.1.0 release, server skeleton, ADR-0003 (LNK-15)
 
 **Files:**
-- linko-core: release PR `develop → main` + tag `v0.1.0`
-- linko-apple: Create `docs/adr/0003-server-dependencies.md`
-- linko-server: Create `CMakeLists.txt`, `CMakePresets.json`, `vcpkg.json`, `tests/CMakeLists.txt`, `tests/test_smoke.cpp`, `scripts/ci-local.sh`, `.clang-format`, `.clang-tidy`, `.editorconfig`, `src/main.cpp`, `src/cli.cpp` (usage stub)
-- linko-server: Modify `CLAUDE.md` (stack section), `.gitmodules` (submodule add)
+- herald-core: release PR `develop → main` + tag `v0.1.0`
+- herald-apple: Create `docs/adr/0003-server-dependencies.md`
+- herald-server: Create `CMakeLists.txt`, `CMakePresets.json`, `vcpkg.json`, `tests/CMakeLists.txt`, `tests/test_smoke.cpp`, `scripts/ci-local.sh`, `.clang-format`, `.clang-tidy`, `.editorconfig`, `src/main.cpp`, `src/cli.cpp` (usage stub)
+- herald-server: Modify `CLAUDE.md` (stack section), `.gitmodules` (submodule add)
 
 **Interfaces:**
-- Produces: CMake targets `server_lib` (static, all server logic), `linko-server` (exe, links `server_lib`), `linko_server_tests` (GoogleTest); presets `macos`, `windows`, `linux` (dev), `coverage`; helper `linko_add_test(<name> <sources…>)`; submodule `external/linko-core` at tag `v0.1.0`; `int runCli(int argc, char **argv)` in `src/cli.cpp` (prints usage, exit 2, until real commands land); `scripts/ci-local.sh` (configure + build + ctest, clang-format/clang-tidy checks, coverage on macOS).
+- Produces: CMake targets `server_lib` (static, all server logic), `herald-server` (exe, links `server_lib`), `herald_server_tests` (GoogleTest); presets `macos`, `windows`, `linux` (dev), `coverage`; helper `herald_add_test(<name> <sources…>)`; submodule `external/herald-core` at tag `v0.1.0`; `int runCli(int argc, char **argv)` in `src/cli.cpp` (prints usage, exit 2, until real commands land); `scripts/ci-local.sh` (configure + build + ctest, clang-format/clang-tidy checks, coverage on macOS).
 
-- [ ] **Step 1: Release linko-core v0.1.0** — open PR `develop → main` in linko-core ("chore: release linko-core v0.1.0"); after the owner approves the merge, merge, tag the merge commit `v0.1.0`, push the tag.
-- [ ] **Step 2: Write ADR-0003** (`docs/adr/0003-server-dependencies.md`, branch `docs/LNK-15-adr-0003` in linko-apple): Context — the server needs HTTP/WebSocket/TLS/SQLite beyond core's deps; Decision — Boost.Beast (brings Asio), OpenSSL, SQLite3 via vcpkg manifest on Windows with exact versions + `builtin-baseline`, Homebrew on macOS (bottles, versions tracked by brew — accepted trade-off, the product runs on Windows); vendored qrcodegen (Task 3) recorded in Consequences like core's vendored SHA-256 in ADR-0002; nlohmann/json arrives transitively via `linko_core` (PUBLIC link). PR to develop.
-- [ ] **Step 3: Write the failing smoke test** — `tests/test_smoke.cpp`: `TEST(Smoke, GoogleTestRuns) { SUCCEED(); }` via `linko_add_test(smoke test_smoke.cpp)`.
+- [ ] **Step 1: Release herald-core v0.1.0** — open PR `develop → main` in herald-core ("chore: release herald-core v0.1.0"); after the owner approves the merge, merge, tag the merge commit `v0.1.0`, push the tag.
+- [ ] **Step 2: Write ADR-0003** (`docs/adr/0003-server-dependencies.md`, branch `docs/LNK-15-adr-0003` in herald-apple): Context — the server needs HTTP/WebSocket/TLS/SQLite beyond core's deps; Decision — Boost.Beast (brings Asio), OpenSSL, SQLite3 via vcpkg manifest on Windows with exact versions + `builtin-baseline`, Homebrew on macOS (bottles, versions tracked by brew — accepted trade-off, the product runs on Windows); vendored qrcodegen (Task 3) recorded in Consequences like core's vendored SHA-256 in ADR-0002; nlohmann/json arrives transitively via `herald_core` (PUBLIC link). PR to develop.
+- [ ] **Step 3: Write the failing smoke test** — `tests/test_smoke.cpp`: `TEST(Smoke, GoogleTestRuns) { SUCCEED(); }` via `herald_add_test(smoke test_smoke.cpp)`.
 - [ ] **Step 4: Run** — `cmake --preset macos && cmake --build --preset macos && ctest --preset macos` → Expected: FAIL (no `CMakeLists.txt`).
-- [ ] **Step 5: Implement the skeleton** — `git submodule add https://github.com/EugeneHil/linko-core.git external/linko-core`, checkout `v0.1.0`; root `CMakeLists.txt` (C++17, warnings-as-errors per compiler, `add_subdirectory(external/linko-core)` — core's own suites build and run here too and must stay green; `add_subdirectory(src)` building `server_lib` + the exe, `add_subdirectory(tests)`); `vcpkg.json` (boost-beast, openssl, sqlite3; exact versions verified on the vcpkg registry in this step); presets (`windows` uses the vcpkg toolchain via `VCPKG_ROOT`; `macos` adds Homebrew prefix hints for openssl/sqlite/boost; `coverage` adds llvm-cov flags); `linko_add_test` in `tests/CMakeLists.txt` reusing core's GoogleTest; `src/main.cpp` → `runCli`; `.clang-format`/`.clang-tidy` copied from linko-core's; executable `scripts/ci-local.sh`.
+- [ ] **Step 5: Implement the skeleton** — `git submodule add https://github.com/EugeneHil/herald-core.git external/herald-core`, checkout `v0.1.0`; root `CMakeLists.txt` (C++17, warnings-as-errors per compiler, `add_subdirectory(external/herald-core)` — core's own suites build and run here too and must stay green; `add_subdirectory(src)` building `server_lib` + the exe, `add_subdirectory(tests)`); `vcpkg.json` (boost-beast, openssl, sqlite3; exact versions verified on the vcpkg registry in this step); presets (`windows` uses the vcpkg toolchain via `VCPKG_ROOT`; `macos` adds Homebrew prefix hints for openssl/sqlite/boost; `coverage` adds llvm-cov flags); `herald_add_test` in `tests/CMakeLists.txt` reusing core's GoogleTest; `src/main.cpp` → `runCli`; `.clang-format`/`.clang-tidy` copied from herald-core's; executable `scripts/ci-local.sh`.
 - [ ] **Step 6: Run** — presets `macos` and `linux` (Windows exercised in Task 11 CI) → Expected: smoke PASS, core's suites PASS. `scripts/ci-local.sh` green.
-- [ ] **Step 7: Append the stack section to linko-server `CLAUDE.md`** — targets, presets, submodule update command, `scripts/ci-local.sh`, ADR-0003 pointer.
-- [ ] **Step 8: Commit and PR** — branch `feature/LNK-15-skeleton`; `git add -A && git commit -m "build: server skeleton with linko-core submodule and pinned vcpkg manifest"`; PR to `develop`.
+- [ ] **Step 7: Append the stack section to herald-server `CLAUDE.md`** — targets, presets, submodule update command, `scripts/ci-local.sh`, ADR-0003 pointer.
+- [ ] **Step 8: Commit and PR** — branch `feature/LNK-15-skeleton`; `git add -A && git commit -m "build: server skeleton with herald-core submodule and pinned vcpkg manifest"`; PR to `develop`.
 
 ### Task 2: Config, logging, SQLite store with migrations (LNK-16)
 
@@ -64,7 +64,7 @@
 - Test: `tests/test_config.cpp`, `tests/test_store.cpp`
 
 **Interfaces:**
-- Produces (namespace `server`): `struct Config` — `bind="0.0.0.0"`, `port=443`, `dataDir="data"`, `certFile`, `keyFile`, `turnSecret`, `publicHost="localhost"`, `turnUris` (default `{"turn:<publicHost>:3478?transport=udp","turn:<publicHost>:3478?transport=tcp"}`), `Limits{maxFileBytes=100 MiB, userQuotaBytes=1 GiB, fileTtlDays=30, maxSocketsPerDevice=1, envelopesPerMinute=600, authFailsPerMinute=10, idleTimeoutSec=300, turnTtlSec=3600}` · `auto loadConfig(const std::string &path) -> Config` (unknown key → error naming it; env wins: `LINKO_BIND`, `LINKO_PORT`, `LINKO_DATA_DIR`, `LINKO_TLS_CERT`, `LINKO_TLS_KEY`, `LINKO_TURN_SECRET`, `LINKO_PUBLIC_HOST`).
+- Produces (namespace `server`): `struct Config` — `bind="0.0.0.0"`, `port=443`, `dataDir="data"`, `certFile`, `keyFile`, `turnSecret`, `publicHost="localhost"`, `turnUris` (default `{"turn:<publicHost>:3478?transport=udp","turn:<publicHost>:3478?transport=tcp"}`), `Limits{maxFileBytes=100 MiB, userQuotaBytes=1 GiB, fileTtlDays=30, maxSocketsPerDevice=1, envelopesPerMinute=600, authFailsPerMinute=10, idleTimeoutSec=300, turnTtlSec=3600}` · `auto loadConfig(const std::string &path) -> Config` (unknown key → error naming it; env wins: `HERALD_BIND`, `HERALD_PORT`, `HERALD_DATA_DIR`, `HERALD_TLS_CERT`, `HERALD_TLS_KEY`, `HERALD_TURN_SECRET`, `HERALD_PUBLIC_HOST`).
 - `void logRequest(address, method, path, status, durationMs)` / `void logEvent(what, detail)` — write to a swappable sink (tests inject one); the request line is exactly `addr method path status duration_ms`, path without query.
 - `class Store { explicit Store(const std::string &dbPath); void migrate(); … }` — SQLite C API only, no exceptions out: `struct Invite { std::string code; std::int64_t expiresAt; }` · `Invite createInvite(std::optional<std::string> user, std::int64_t ttlSeconds)` (code returned once; only `sha256Hex(code)` stored) · `enum class InviteResult { Ok, NotFound, Expired, Used, UserMismatch }` · `InviteResult consumeInvite(code, user)` · `struct Device { std::int64_t id; std::string user; }` · `struct RegisterResult { Device device; std::vector<std::int64_t> revokedDeviceIds; }` · `RegisterResult registerDevice(user, tokenHash, nowMs)` (creates the user if absent; revokes previous devices — one device per user) · `std::optional<Device> deviceByTokenHash(tokenHash)` (absent when revoked) · `bool revokeDevice(user, deviceId, nowMs)` · `std::vector<std::string> listUsers()` · `std::vector<Device> listDevices(user)`.
 - Migration runner: embedded numbered SQL applied once, `schema_version` table; migration v1 creates `invites`, `users`, `devices`.
@@ -83,12 +83,12 @@
 - Test: `tests/test_crypto.cpp`, `tests/test_cli.cpp`
 
 **Interfaces:**
-- Produces (namespace `server`): `std::string randomHex(std::size_t bytes)` (OpenSSL `RAND_bytes`; throws only if the OS entropy source fails) · `std::string spkiPinOfCertFile(const std::string &pemPath)` — base64(SHA-256(SPKI DER)), the pin apps and invite links carry. Hashing reuses `linko::sha256Hex`; there is deliberately no second digest implementation.
+- Produces (namespace `server`): `std::string randomHex(std::size_t bytes)` (OpenSSL `RAND_bytes`; throws only if the OS entropy source fails) · `std::string spkiPinOfCertFile(const std::string &pemPath)` — base64(SHA-256(SPKI DER)), the pin apps and invite links carry. Hashing reuses `herald::sha256Hex`; there is deliberately no second digest implementation.
 - Vendored `vendor/qrcodegen` (Nayuki QR-Code-generator, MIT, exact release pinned; recorded in ADR-0003 Consequences).
-- `runCli` grows real subcommands against `Store`: `invite create [--user <name>] [--ttl-hours N=24] [--host h] [--port p] [--cert <pem>]` → prints `linko://join?host=<host>&port=<port>&pin=<spki>&code=<code>` plus a terminal QR (UTF-8 half-blocks); `user list`; `device list <user>`; `device revoke <user> <id>`. Exit 2 + usage on bad args. `--config` (default `config.json`) selects the db.
+- `runCli` grows real subcommands against `Store`: `invite create [--user <name>] [--ttl-hours N=24] [--host h] [--port p] [--cert <pem>]` → prints `herald://join?host=<host>&port=<port>&pin=<spki>&code=<code>` plus a terminal QR (UTF-8 half-blocks); `user list`; `device list <user>`; `device revoke <user> <id>`. Exit 2 + usage on bad args. `--config` (default `config.json`) selects the db.
 - `tests/util/test_cert.hpp`: builds an ephemeral self-signed cert/key pair into a temp dir via the OpenSSL API (no key files ever committed).
 
-- [ ] **Step 1: Write the failing tests** — crypto: `test_random_hex_length_and_charset`, `test_sha256_delegates_to_core` (KAT "abc" via `linko::sha256Hex`), `test_spki_pin_matches_openssl` (pin of the test cert equals `openssl`-recomputed value); cli: `test_invite_create_prints_link_and_qr`, `test_invite_create_stores_hash_only`, `test_invite_ttl_flag`, `test_user_list_prints_users`, `test_device_list_and_revoke`, `test_unknown_command_exits_2`.
+- [ ] **Step 1: Write the failing tests** — crypto: `test_random_hex_length_and_charset`, `test_sha256_delegates_to_core` (KAT "abc" via `herald::sha256Hex`), `test_spki_pin_matches_openssl` (pin of the test cert equals `openssl`-recomputed value); cli: `test_invite_create_prints_link_and_qr`, `test_invite_create_stores_hash_only`, `test_invite_ttl_flag`, `test_user_list_prints_users`, `test_device_list_and_revoke`, `test_unknown_command_exits_2`.
 - [ ] **Step 2: Run** — `ctest -R "crypto|cli"` → Expected: FAIL.
 - [ ] **Step 3: Implement** — vendor qrcodegen at its pinned release; QR rendered as half-block text; every secret printed once to stdout only.
 - [ ] **Step 4: Run** — Expected: PASS; `scripts/ci-local.sh` green.
@@ -103,7 +103,7 @@
 
 **Interfaces:**
 - Produces (namespace `server`): `struct HttpRequest { std::string method, target, body, authorization, address; }` · `struct HttpResponse { int status = 200; std::string body; }` · `using HttpHandler = std::function<HttpResponse(const HttpRequest &)>` · `class Router { void add(method, path, handler); HttpResponse dispatch(const HttpRequest &); }` (404 unknown path, 405 wrong method) · `class Throttle { Throttle(int perMinute, std::function<std::int64_t()> nowMs); bool allow(const std::string &key); }` (sliding window) · `class Listener { Listener(asio::io_context &, ssl::context, Router &); void listen(bind, port); }` (TLS everywhere; one strand per connection; request body cap 64 KiB) · `HttpResponse handleRegister(Store &, Throttle &, const HttpRequest &)` — `POST /api/v1/register` `{"code","username"}`; username = 1–32 chars of `[a-z0-9_.-]`; happy path consumes the invite, `registerDevice(user, sha256Hex(token))` with `token = randomHex(32)`, replies `201 {"user","device","token"}` (token shown this once); `400` malformed JSON / bad username; `403` invite invalid; `429` throttled per address.
-- `linko-server run` starts the listener with only `/api/v1/register` wired; every request goes through `logRequest`.
+- `herald-server run` starts the listener with only `/api/v1/register` wired; every request goes through `logRequest`.
 
 - [ ] **Step 1: Write the failing tests** — `test_register_roundtrip_and_device_can_authenticate` (hash of the returned token resolves via `deviceByTokenHash`), `test_register_rejects_malformed_json`, `test_register_bad_invite_403`, `test_register_bad_username_400`, `test_throttled_after_repeated_failures`, `test_unknown_path_404`, `test_wrong_method_405`, `test_request_log_strips_query`, `test_tls_only_listener` (plain HTTP handshake fails).
 - [ ] **Step 2: Run** — `ctest -R http` → Expected: FAIL.
@@ -119,10 +119,10 @@
 - Test: `tests/test_ws.cpp`, `tests/test_turn_users.cpp`
 
 **Interfaces:**
-- Produces: `auto makeEnvelope(std::string_view type, nlohmann::json body, std::int64_t nowMs) -> linko::Envelope` (id = `randomHex(16)`, `v = kCurrentVersion`) · `auto toWire(const linko::Envelope &) -> std::string` (`linko::serialize`).
+- Produces: `auto makeEnvelope(std::string_view type, nlohmann::json body, std::int64_t nowMs) -> herald::Envelope` (id = `randomHex(16)`, `v = kCurrentVersion`) · `auto toWire(const herald::Envelope &) -> std::string` (`herald::serialize`).
 - `class Hub` — `void attach(const Device &, WsSession *)`, `void detach(const Device &)`, `bool send(const std::string &user, std::string_view wire)`, `bool isOnline(user)`, `std::vector<std::string> onlineUsers()`; `attach` closes a previous socket of the same device (close code 4001, `maxSocketsPerDevice=1`).
-- `class WsSession` — upgrade on `GET /ws` after `Authorization: Bearer <token>` check (`sha256Hex(token)` → `deviceByTokenHash`, else HTTP 401); text frames only; frame > `linko::kMaxEnvelopeBytes` → close 1009; per-connection window `envelopesPerMinute` → `session.error` + close 4002; idle > `idleTimeoutSec` → close 1000; `session.ping` → `session.pong` (fresh envelope); parse errors → `session.error{code:"invalid_envelope", detail:"<first path>: <message>"}`; `unsupportedVersion` → `session.error{code:"unsupported_version"}` + close; `session.hello` validated against the token's user, mismatch → `session.error` + close 4003; `presence.changed` from a client is ignored (server-owned).
-- `class ProtocolSink { virtual void onEnvelope(const std::string &fromUser, const linko::Envelope &, std::int64_t deviceId) = 0; virtual void onSocketDrop(const std::string &user) = 0; }` — the session dispatches `call.*`/`file.*` to the registry sink and `msg.*` to the messaging sink (injected; until Tasks 6–7 land, both default to a drop-all sink).
+- `class WsSession` — upgrade on `GET /ws` after `Authorization: Bearer <token>` check (`sha256Hex(token)` → `deviceByTokenHash`, else HTTP 401); text frames only; frame > `herald::kMaxEnvelopeBytes` → close 1009; per-connection window `envelopesPerMinute` → `session.error` + close 4002; idle > `idleTimeoutSec` → close 1000; `session.ping` → `session.pong` (fresh envelope); parse errors → `session.error{code:"invalid_envelope", detail:"<first path>: <message>"}`; `unsupportedVersion` → `session.error{code:"unsupported_version"}` + close; `session.hello` validated against the token's user, mismatch → `session.error` + close 4003; `presence.changed` from a client is ignored (server-owned).
+- `class ProtocolSink { virtual void onEnvelope(const std::string &fromUser, const herald::Envelope &, std::int64_t deviceId) = 0; virtual void onSocketDrop(const std::string &user) = 0; }` — the session dispatches `call.*`/`file.*` to the registry sink and `msg.*` to the messaging sink (injected; until Tasks 6–7 land, both default to a drop-all sink).
 - Presence: `attach`/`detach` broadcast `presence.changed{user, online}` to every online user (v0.1 has a single-digit user base; conversation scoping is roadmap).
 - `GET /api/v1/users?prefix=` (Bearer) → `{"users":[…]}` prefix match, max 20, sorted; `GET /api/v1/turn` (Bearer) → `{"username":"<unix-expiry>:<user>","credential":base64(HMAC-SHA1(turnSecret, username)),"ttlSec":…,"urls":[…]}` (TURN REST scheme, spec §4.6; expiry = now + `turnTtlSec`).
 
@@ -159,7 +159,7 @@
 - Test: `tests/test_messaging.cpp`
 
 **Interfaces:**
-- Consumes: `ProtocolSink`, `Hub`, `linko::MsgSend/MsgStored/MsgDeliver/MsgAck/MsgSync/MessageRecord`.
+- Consumes: `ProtocolSink`, `Hub`, `herald::MsgSend/MsgStored/MsgDeliver/MsgAck/MsgSync/MessageRecord`.
 - Produces: `auto conversationKey(a, b) -> std::string` (lexicographic `min + '\x1f' + max`) · `class Messaging : public ProtocolSink { Messaging(Store &, Hub &, std::function<std::int64_t()> nowMs); void onEnvelope(…) override; void onConnect(const std::string &user); }`.
 - Store grows (migration v2: `messages` with `UNIQUE(conv, seq)` and `PRIMARY KEY(id)`, `receipts(conv, holder, counterpart, delivered_upto, read_upto)`): `std::optional<MessageRecord> storeMessage(MessageRecord)` (nullopt + the original record on a duplicate id — idempotent sends) · `std::vector<MessageRecord> messagesAfter(conv, afterSeq)` · `void advanceReceipts(conv, holder, counterpart, deliveredUpto, readUpto)` (monotonic; lower values ignored) · `std::pair<std::int64_t, std::int64_t> receiptsOf(conv, holder, counterpart)`.
 - `msg.send`: unknown recipient → `session.error{code:"user_not_found"}` to the sender, not stored; otherwise seq = `MAX(seq)+1` per conversation inside one `BEGIN IMMEDIATE` transaction, `ts` = server time, `msg.stored{id, seq, ts}` to the sender (original seq/ts on duplicates), `msg.deliver{message}` to the peer when online. `msg.ack-delivered`/`msg.ack-read`: advance the holder's watermarks and forward the envelope unchanged to the counterpart. `msg.sync`: one `msg.deliver` per stored message after `afterSeq`, in seq order. `onConnect(user)`: per conversation, everything above the holder's delivered watermark is pushed in seq order.
@@ -179,10 +179,10 @@
 
 **Interfaces:**
 - Consumes: `Config::Limits.maxFileBytes/userQuotaBytes/fileTtlDays`, `Store`, `Hub`.
-- Produces: Store migration v3 `files(id, owner, size, sha256, created_at, path)` with `std::optional<FileRow> fileInfo(id)`, `void addFile(FileRow)`, `std::vector<std::string> filesOlderThan(cutoffMs)`, `void deleteFile(id)`, `std::uint64_t quotaUsed(user)` · `class FileStore { FileStore(dataDir); void write(id, sink of body); std::ifstream open(id); void remove(id); }` (disk under `dataDir/files/<id>`) · handlers: `PUT /api/v1/files` (Bearer; requires Content-Length — 411 absent, 413 over `maxFileBytes`, 507 over `userQuotaBytes`; streams to disk computing SHA-256 on the fly; replies `201 {"fileId","sha256","size"}` — the client puts these into the message's `FileMeta{transport:"server"}`) · `GET /api/v1/files/{id}` (Bearer; 404 unknown; streams bytes with `X-Linko-Sha256`) · cleanup at startup and every 24 h deletes rows + files older than `fileTtlDays`.
+- Produces: Store migration v3 `files(id, owner, size, sha256, created_at, path)` with `std::optional<FileRow> fileInfo(id)`, `void addFile(FileRow)`, `std::vector<std::string> filesOlderThan(cutoffMs)`, `void deleteFile(id)`, `std::uint64_t quotaUsed(user)` · `class FileStore { FileStore(dataDir); void write(id, sink of body); std::ifstream open(id); void remove(id); }` (disk under `dataDir/files/<id>`) · handlers: `PUT /api/v1/files` (Bearer; requires Content-Length — 411 absent, 413 over `maxFileBytes`, 507 over `userQuotaBytes`; streams to disk computing SHA-256 on the fly; replies `201 {"fileId","sha256","size"}` — the client puts these into the message's `FileMeta{transport:"server"}`) · `GET /api/v1/files/{id}` (Bearer; 404 unknown; streams bytes with `X-Herald-Sha256`) · cleanup at startup and every 24 h deletes rows + files older than `fileTtlDays`.
 - `file.offer` cap in the registry: `manifest.size > maxFileBytes` → `session.error{code:"file_too_large"}` to the sender, nothing forwarded — the same cap makes `chunkCount` at 100 MB equal 6400 (16 KiB chunks), far below `UINT32_MAX`, closing the Plan-2 wrap note.
 
-- [ ] **Step 1: Write the failing tests** — `test_upload_download_roundtrip`, `test_upload_returns_sha256_and_size`, `test_file_over_cap_rejected_413`, `test_upload_without_length_411`, `test_quota_exceeded_507`, `test_get_unknown_404`, `test_upload_requires_auth`, `test_expired_files_removed` (injected clock), `test_file_offer_over_cap_rejected` (registry), `test_chunk_count_at_cap_fits_uint32` (6400 via `linko::makeManifest`).
+- [ ] **Step 1: Write the failing tests** — `test_upload_download_roundtrip`, `test_upload_returns_sha256_and_size`, `test_file_over_cap_rejected_413`, `test_upload_without_length_411`, `test_quota_exceeded_507`, `test_get_unknown_404`, `test_upload_requires_auth`, `test_expired_files_removed` (injected clock), `test_file_offer_over_cap_rejected` (registry), `test_chunk_count_at_cap_fits_uint32` (6400 via `herald::makeManifest`).
 - [ ] **Step 2: Run** — `ctest -R files` → Expected: FAIL.
 - [ ] **Step 3: Implement** — streaming reads (no whole-file buffering; `read_some` loop into the digest + disk); upload ids are `randomHex(16)`.
 - [ ] **Step 4: Run** — Expected: PASS; `scripts/ci-local.sh` green.
@@ -212,7 +212,7 @@
 - Test: `tests/test_cert.cpp`
 
 **Interfaces:**
-- Produces: `cert generate [--out <dir>]` — ECDSA P-256 self-signed certificate (CN=linko, 3650 days) via OpenSSL; the key is written owner-only (POSIX 0600; on Windows a thin ACL wrapper — the one allowed WinAPI use); the certificate is world-readable; the SPKI pin is printed to stdout. `scripts/deploy.ps1` runs **on the VPS**: configure + build (`cmake --preset windows`, vcpkg), (re)register the `LinkoServer` Windows service via `sc.exe`, restart it. `docs/deploy.md`: firewall (server port, TURN UDP/TCP 3478, relay 49160–49200 per ADR-0001), vcpkg bootstrap, cert generation on the VPS (the key never leaves it), first invite, service config, log location. `docs/e2e-checklist.md`: the server-side rows of spec §10 items 1, 2, 7, 8, 9. Tag-triggered CI deploy stays roadmap (applied cut #1).
+- Produces: `cert generate [--out <dir>]` — ECDSA P-256 self-signed certificate (CN=herald, 3650 days) via OpenSSL; the key is written owner-only (POSIX 0600; on Windows a thin ACL wrapper — the one allowed WinAPI use); the certificate is world-readable; the SPKI pin is printed to stdout. `scripts/deploy.ps1` runs **on the VPS**: configure + build (`cmake --preset windows`, vcpkg), (re)register the `HeraldServer` Windows service via `sc.exe`, restart it. `docs/deploy.md`: firewall (server port, TURN UDP/TCP 3478, relay 49160–49200 per ADR-0001), vcpkg bootstrap, cert generation on the VPS (the key never leaves it), first invite, service config, log location. `docs/e2e-checklist.md`: the server-side rows of spec §10 items 1, 2, 7, 8, 9. Tag-triggered CI deploy stays roadmap (applied cut #1).
 - The VPS steps are executed together with the owner; nothing here auto-touches the VPS.
 
 - [ ] **Step 1: Write the failing tests** — `test_cert_generate_creates_owner_only_key`, `test_cert_is_self_signed_p256`, `test_cert_pin_printed` (recompute `spkiPinOfCertFile` and compare with stdout).
@@ -225,14 +225,14 @@
 
 **Files:**
 - Create: `.github/workflows/ci.yml`
-- Modify: `README.md` (linko-server)
+- Modify: `README.md` (herald-server)
 
 **Interfaces:**
 - Consumes: presets and `scripts/ci-local.sh` (Task 1), all suites (Tasks 2–10).
 
 - [ ] **Step 1: Write `ci.yml`** — jobs `windows` (vcpkg cache, preset `windows`, ctest) and `macos` (Homebrew deps with cache, preset `macos`, ctest), both `pull_request` against `develop`/`main` only; `coverage` (macOS, llvm-cov line coverage of `server_lib` sources, fail under 80 %); `lint` (`ubuntu-latest`: `clang-format --dry-run --Werror`, clang-tidy). The gitleaks workflow stays untouched.
 - [ ] **Step 2: Verify locally** — `scripts/ci-local.sh` fully green; push branch, draft PR, all jobs green, mark ready.
-- [ ] **Step 3: Rewrite `README.md`** — purpose, architecture text diagram (from spec §4), module map (listener/router, ws sessions/hub, call registry, messaging, files, store, CLI), configuration table (JSON keys + `LINKO_*` env), ops pointers (`docs/deploy.md`, linko-apple `docs/turn-setup.md`), wire-contract notes (hex digests are lowercase by core convention — pinned here for any future third-party client), roadmap (tag-triggered deploy, conversation-scoped presence, multi-device).
+- [ ] **Step 3: Rewrite `README.md`** — purpose, architecture text diagram (from spec §4), module map (listener/router, ws sessions/hub, call registry, messaging, files, store, CLI), configuration table (JSON keys + `HERALD_*` env), ops pointers (`docs/deploy.md`, herald-apple `docs/turn-setup.md`), wire-contract notes (hex digests are lowercase by core convention — pinned here for any future third-party client), roadmap (tag-triggered deploy, conversation-scoped presence, multi-device).
 - [ ] **Step 4: Commit and PR** — branch `feature/LNK-25-ci-readme`; `ci: windows and macos builds, coverage gate and lint`; PR to `develop` after `ci-local.sh` and the PR checklist pass.
 
 ---
@@ -241,5 +241,5 @@
 
 - Spec §4.5 coverage: endpoints table — register (T4), `/ws` (T5), turn (T5), files (T8), calls report (T9), users (T5); server logic (T6–T7); storage + migrations (T2, T7–T9); limits (T2 config, T5 rate/idle, T8 cap/quota/TTL); CLI invite/device/user (T3), calls (T9), cert (T10); config JSON + env (T2). §4.6 TURN REST credentials (T5). §6 secret rules (T2 example config, T4 auth, T10 cert/ACL + deploy docs). §7 coverage ≥ 80 % + warnings (T1, T11). §8 deploy (T10, cut #1 applied; CI T11). §10 server-side items 1, 2, 7, 8, 9 (T7 offline delivery, T10 checklist).
 - Plan-2 handoff checklist: registry glare echo (T6 `test_no_glare_on_caller_side`, one machine per call), effect→callId host mapping documented (T6 header), socket drop → synthesized `RemoteHangup` (T6), 100 MB cap incl. the chunkCount wrap note (T8), lowercase-hex wire contract pinned in the README (T11).
-- Task 1 spans three repos by necessity (release tag → submodule pin); Tasks 2–11 stay inside linko-server except ADR PRs.
+- Task 1 spans three repos by necessity (release tag → submodule pin); Tasks 2–11 stay inside herald-server except ADR PRs.
 - Proportion: interfaces, semantics tables and test names are the contract; bodies stay with the implementers.

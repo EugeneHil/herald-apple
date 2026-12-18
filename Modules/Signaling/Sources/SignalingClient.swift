@@ -70,7 +70,7 @@ public protocol SignalingLogging: Sendable {
 }
 
 struct DefaultSignalingLogging: SignalingLogging {
-    private let logger = Logger(subsystem: "io.github.eugenehil.linko", category: "signaling")
+    private let logger = Logger(subsystem: "io.github.eugenehil.herald", category: "signaling")
 
     func info(_ message: String) {
         logger.info("\(message, privacy: .public)")

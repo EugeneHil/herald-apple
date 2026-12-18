@@ -27,8 +27,8 @@ public struct OnboardingView: View {
     }
 
     private var inviteStep: some View {
-        step(title: "Join your Linko server") {
-            TextField("linko://join?…", text: $viewModel.inviteText, axis: .vertical)
+        step(title: "Join your Herald server") {
+            TextField("herald://join?…", text: $viewModel.inviteText, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
             errorText(inviteError)
             LKButton(title: "Continue") {
@@ -65,7 +65,7 @@ public struct OnboardingView: View {
     private var permissionDeniedView: some View {
         step(title: "Permission needed") {
             Banner(
-                message: "Linko needs microphone, camera and local network access",
+                message: "Herald needs microphone, camera and local network access",
                 systemImage: "lock.shield"
             )
         }

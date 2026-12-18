@@ -1,11 +1,11 @@
 // TDD tests (Plan 4 Task 3 / LNK-29, Step 1): the committed Tokens.swift must
-// stay byte-fresh against the linko-core source of truth, the call-controls
+// stay byte-fresh against the herald-core source of truth, the call-controls
 // tray geometry must honor the spec 4.7 minimums through Tokens.ControlSizes,
 // and every component in the DesignSystem contract must render in both color
 // schemes with a non-zero layout (honest render smoke, no snapshot dependency).
 
 // @testable is required for the generated `enum Tokens` (internal, fixed by
-// the linko-core generator); the components themselves are public API.
+// the herald-core generator); the components themselves are public API.
 @testable import DesignSystem
 import SwiftUI
 import XCTest

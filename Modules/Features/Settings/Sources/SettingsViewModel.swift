@@ -13,7 +13,7 @@ import ServerAPI
 public final class SettingsViewModel {
     /// The stats overlay preference key (follows the SessionConfigStore
     /// storage-key convention).
-    public static let statsOverlayKey = "io.github.eugenehil.linko.stats-overlay"
+    public static let statsOverlayKey = "io.github.eugenehil.herald.stats-overlay"
 
     public private(set) var online = true
 

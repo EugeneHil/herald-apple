@@ -19,7 +19,7 @@ public protocol CallEngineLogging: Sendable {
 }
 
 struct DefaultCallEngineLogging: CallEngineLogging {
-    private let logger = Logger(subsystem: "io.github.eugenehil.linko", category: "call-engine")
+    private let logger = Logger(subsystem: "io.github.eugenehil.herald", category: "call-engine")
 
     func info(_ message: String) {
         logger.info("\(message, privacy: .public)")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local CI for linko-apple (Plan 4 Task 1): SwiftFormat lint, SwiftLint
+# Local CI for herald-apple (Plan 4 Task 1): SwiftFormat lint, SwiftLint
 # strict, then tuist generate and the module test targets on the iOS
 # simulator and on macOS. Task 3 (LNK-29) added the design-token freshness
 # check and the DesignSystem test targets.
@@ -126,7 +126,7 @@ run_macos_suite() {
   # Development" identity for the Personal Team pinned in Project.swift, so
   # the CI jobs export MACOS_SIGNING="CODE_SIGNING_ALLOWED=NO" and the macOS
   # test builds run unsigned. Locally the default keeps the signed build the
-  # LinkoMac smoke test boots.
+  # HeraldMac smoke test boots.
   run_suite "$1" -- -destination "platform=macOS" ${MACOS_SIGNING:-}
 }
 
@@ -175,7 +175,7 @@ if $coverage_mode; then
   # exercised by its own exhaustive suites), DesignSystem (generated
   # tokens), the app shells and the test bundles themselves.
   gate_targets="Calls CallStats Messaging ServerAPI Onboarding Chats Conversation Call Settings"
-  coverage_dir=${COVERAGE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/linko-coverage.XXXXXX")}
+  coverage_dir=${COVERAGE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/herald-coverage.XXXXXX")}
   mkdir -p "$coverage_dir"
 
   for target in $gate_targets; do
@@ -344,11 +344,11 @@ run_macos_suite CallMacTests
 # Task 13 part 2 (LNK-39): the app smoke targets — the launch smoke boots
 # the real apps on the simulator / macOS, the composition smoke builds the
 # full session graph.
-echo "== LinkoiOS smoke tests on the iOS simulator ($ios_udid)"
-run_suite LinkoiOSTests -- -destination "id=$ios_udid"
+echo "== HeraldiOS smoke tests on the iOS simulator ($ios_udid)"
+run_suite HeraldiOSTests -- -destination "id=$ios_udid"
 
-echo "== LinkoMac smoke tests on macOS"
-run_macos_suite LinkoMacTests
+echo "== HeraldMac smoke tests on macOS"
+run_macos_suite HeraldMacTests
 
 rm -rf "$log_dir"
 echo "ci-local: OK"

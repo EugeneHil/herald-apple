@@ -113,7 +113,7 @@ final class LivePeerConnection: NSObject, EnginePeerConnection, RTCPeerConnectio
         }
         let source = factory.audioSource(with: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil))
         let track = factory.audioTrack(with: source, trackId: "audio-\(UUID().uuidString.prefix(8))")
-        rtc.add(track, streamIds: ["linko"])
+        rtc.add(track, streamIds: ["herald"])
         return LiveAudioTrack(rtc: track)
     }
 
@@ -124,7 +124,7 @@ final class LivePeerConnection: NSObject, EnginePeerConnection, RTCPeerConnectio
         let source = factory.videoSource()
         let capturer = RTCCameraVideoCapturer(delegate: source)
         let track = factory.videoTrack(with: source, trackId: "video-\(UUID().uuidString.prefix(8))")
-        rtc.add(track, streamIds: ["linko"])
+        rtc.add(track, streamIds: ["herald"])
         return VideoTrackBundle(
             capturer: LiveVideoCapturer(rtc: capturer),
             renderable: LiveVideoTrack(renderable: track)

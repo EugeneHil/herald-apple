@@ -26,18 +26,18 @@ private let signingSettings: SettingsDictionary = [
 // modules actually touch (camera/mic capture, LAN reachability, CallKit
 // voip + background audio).
 private let iosApp = Target.target(
-    name: "LinkoiOS",
+    name: "HeraldiOS",
     destinations: [.iPhone],
     product: .app,
-    bundleId: "io.github.eugenehil.linko",
+    bundleId: "io.github.eugenehil.herald",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .extendingDefault(with: [
-        "NSCameraUsageDescription": "Linko uses the camera for video calls.",
-        "NSMicrophoneUsageDescription": "Linko uses the microphone for calls.",
-        "NSLocalNetworkUsageDescription": "Linko connects to your Linko server on the local network.",
+        "NSCameraUsageDescription": "Herald uses the camera for video calls.",
+        "NSMicrophoneUsageDescription": "Herald uses the microphone for calls.",
+        "NSLocalNetworkUsageDescription": "Herald connects to your Herald server on the local network.",
         "UIBackgroundModes": ["audio", "voip"],
     ]),
-    sources: ["Apps/LinkoiOS/**", "Apps/Shared/**"],
+    sources: ["Apps/HeraldiOS/**", "Apps/Shared/**"],
     dependencies: [
         .target(name: "CallKitIntegration"),
         .target(name: "Call"),
@@ -62,16 +62,16 @@ private let iosApp = Target.target(
 // MacCallPresenter reporting. Entitlements follow the ADR-0001 spike:
 // sandbox off, camera + microphone access, hardened runtime off.
 private let macApp = Target.target(
-    name: "LinkoMac",
+    name: "HeraldMac",
     destinations: [.mac],
     product: .app,
-    bundleId: "io.github.eugenehil.linko.mac",
+    bundleId: "io.github.eugenehil.herald.mac",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .extendingDefault(with: [
-        "NSCameraUsageDescription": "Linko uses the camera for video calls.",
-        "NSMicrophoneUsageDescription": "Linko uses the microphone for calls.",
+        "NSCameraUsageDescription": "Herald uses the camera for video calls.",
+        "NSMicrophoneUsageDescription": "Herald uses the microphone for calls.",
     ]),
-    sources: ["Apps/LinkoMac/**", "Apps/Shared/**"],
+    sources: ["Apps/HeraldMac/**", "Apps/Shared/**"],
     entitlements: .dictionary([
         "com.apple.security.app-sandbox": .boolean(false),
         "com.apple.security.device.audio-input": .boolean(true),
@@ -101,7 +101,7 @@ private let coreBridge = Target.target(
     name: "CoreBridge",
     destinations: [.iPhone, .mac],
     product: .framework,
-    bundleId: "io.github.eugenehil.linko.CoreBridge",
+    bundleId: "io.github.eugenehil.herald.CoreBridge",
     deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
     infoPlist: .default,
     sources: ["Modules/CoreBridge/Sources/**"],
@@ -117,14 +117,15 @@ private let coreBridge = Target.target(
         ]
     ),
     scripts: [
-        // Builds the linko-core submodule (tag v0.1.0) for this platform
-        // into Derived/core/$(PLATFORM_NAME)/liblinko_core.a (ADR-0004).
+        // Builds the herald-core submodule (pin: develop e9ce07b, the
+        // project-rename commit) for this platform
+        // into Derived/core/$(PLATFORM_NAME)/libherald_core.a (ADR-0004).
         // CMake's own incremental state makes re-running this every build
         // cheap, so the script phase declares no dependency analysis.
         .pre(
             path: .path("Scripts/build-core.sh"),
             arguments: ["${PLATFORM_NAME}"],
-            name: "Build linko-core",
+            name: "Build herald-core",
             basedOnDependencyAnalysis: false
         ),
     ],
@@ -138,10 +139,10 @@ private let coreBridge = Target.target(
                 // The core headers and the nlohmann/json headers the core's
                 // envelope.hpp pulls in (populated by Scripts/build-core.sh).
                 "HEADER_SEARCH_PATHS":
-                    "$(inherited) $(SRCROOT)/external/linko-core/include $(SRCROOT)/Derived/core/$(PLATFORM_NAME)/_deps/nlohmann_json-src/single_include",
+                    "$(inherited) $(SRCROOT)/external/herald-core/include $(SRCROOT)/Derived/core/$(PLATFORM_NAME)/_deps/nlohmann_json-src/single_include",
                 // The CMake-built static library.
                 "LIBRARY_SEARCH_PATHS": "$(inherited) $(SRCROOT)/Derived/core/$(PLATFORM_NAME)",
-                "OTHER_LDFLAGS": "$(inherited) -llinko_core",
+                "OTHER_LDFLAGS": "$(inherited) -lherald_core",
             ]) { _, override in override }
     )
 )
@@ -150,7 +151,7 @@ private let coreBridgeTests = Target.target(
     name: "CoreBridgeTests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.CoreBridgeTests",
+    bundleId: "io.github.eugenehil.herald.CoreBridgeTests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
     sources: ["Modules/CoreBridge/Tests/**"],
@@ -162,7 +163,7 @@ private let coreBridgeMacTests = Target.target(
     name: "CoreBridgeMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.CoreBridgeMacTests",
+    bundleId: "io.github.eugenehil.herald.CoreBridgeMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
     sources: ["Modules/CoreBridge/Tests/**"],
@@ -176,7 +177,7 @@ private let designSystem = Target.target(
     name: "DesignSystem",
     destinations: [.iPhone, .mac],
     product: .framework,
-    bundleId: "io.github.eugenehil.linko.DesignSystem",
+    bundleId: "io.github.eugenehil.herald.DesignSystem",
     deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
     infoPlist: .default,
     sources: ["Modules/DesignSystem/Sources/**"],
@@ -187,7 +188,7 @@ private let designSystemTests = Target.target(
     name: "DesignSystemTests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.DesignSystemTests",
+    bundleId: "io.github.eugenehil.herald.DesignSystemTests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
     sources: ["Modules/DesignSystem/Tests/**"],
@@ -199,7 +200,7 @@ private let designSystemMacTests = Target.target(
     name: "DesignSystemMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.DesignSystemMacTests",
+    bundleId: "io.github.eugenehil.herald.DesignSystemMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
     sources: ["Modules/DesignSystem/Tests/**"],
@@ -213,7 +214,7 @@ private let signaling = Target.target(
     name: "Signaling",
     destinations: [.iPhone, .mac],
     product: .framework,
-    bundleId: "io.github.eugenehil.linko.Signaling",
+    bundleId: "io.github.eugenehil.herald.Signaling",
     deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
     infoPlist: .default,
     sources: ["Modules/Signaling/Sources/**"],
@@ -225,7 +226,7 @@ private let signalingTests = Target.target(
     name: "SignalingTests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.SignalingTests",
+    bundleId: "io.github.eugenehil.herald.SignalingTests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
     sources: ["Modules/Signaling/Tests/**"],
@@ -237,7 +238,7 @@ private let signalingMacTests = Target.target(
     name: "SignalingMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.SignalingMacTests",
+    bundleId: "io.github.eugenehil.herald.SignalingMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
     sources: ["Modules/Signaling/Tests/**"],
@@ -259,7 +260,7 @@ private let messaging = Target.target(
     name: "Messaging",
     destinations: [.iPhone, .mac],
     product: .framework,
-    bundleId: "io.github.eugenehil.linko.Messaging",
+    bundleId: "io.github.eugenehil.herald.Messaging",
     deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
     infoPlist: .default,
     sources: ["Modules/Messaging/Sources/**"],
@@ -274,7 +275,7 @@ private let messagingTests = Target.target(
     name: "MessagingTests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.MessagingTests",
+    bundleId: "io.github.eugenehil.herald.MessagingTests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
     sources: ["Modules/Messaging/Tests/**"],
@@ -286,7 +287,7 @@ private let messagingMacTests = Target.target(
     name: "MessagingMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.MessagingMacTests",
+    bundleId: "io.github.eugenehil.herald.MessagingMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
     sources: ["Modules/Messaging/Tests/**"],
@@ -302,7 +303,7 @@ private let serverAPI = Target.target(
     name: "ServerAPI",
     destinations: [.iPhone, .mac],
     product: .framework,
-    bundleId: "io.github.eugenehil.linko.ServerAPI",
+    bundleId: "io.github.eugenehil.herald.ServerAPI",
     deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
     infoPlist: .default,
     sources: ["Modules/ServerAPI/Sources/**"],
@@ -314,7 +315,7 @@ private let serverAPITests = Target.target(
     name: "ServerAPITests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.ServerAPITests",
+    bundleId: "io.github.eugenehil.herald.ServerAPITests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
     sources: ["Modules/ServerAPI/Tests/**"],
@@ -326,7 +327,7 @@ private let serverAPIMacTests = Target.target(
     name: "ServerAPIMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.ServerAPIMacTests",
+    bundleId: "io.github.eugenehil.herald.ServerAPIMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
     sources: ["Modules/ServerAPI/Tests/**"],
@@ -344,7 +345,7 @@ private let callEngine = Target.target(
     name: "CallEngine",
     destinations: [.iPhone, .mac],
     product: .framework,
-    bundleId: "io.github.eugenehil.linko.CallEngine",
+    bundleId: "io.github.eugenehil.herald.CallEngine",
     deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
     infoPlist: .default,
     sources: ["Modules/CallEngine/Sources/**"],
@@ -359,7 +360,7 @@ private let callEngineTests = Target.target(
     name: "CallEngineTests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.CallEngineTests",
+    bundleId: "io.github.eugenehil.herald.CallEngineTests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
     sources: ["Modules/CallEngine/Tests/**"],
@@ -374,7 +375,7 @@ private let callEngineMacTests = Target.target(
     name: "CallEngineMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.CallEngineMacTests",
+    bundleId: "io.github.eugenehil.herald.CallEngineMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
     sources: ["Modules/CallEngine/Tests/**"],
@@ -394,7 +395,7 @@ private let callStats = Target.target(
     name: "CallStats",
     destinations: [.iPhone, .mac],
     product: .framework,
-    bundleId: "io.github.eugenehil.linko.CallStats",
+    bundleId: "io.github.eugenehil.herald.CallStats",
     deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
     infoPlist: .default,
     sources: ["Modules/CallStats/Sources/**"],
@@ -406,7 +407,7 @@ private let callStatsTests = Target.target(
     name: "CallStatsTests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.CallStatsTests",
+    bundleId: "io.github.eugenehil.herald.CallStatsTests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
     sources: ["Modules/CallStats/Tests/**"],
@@ -418,7 +419,7 @@ private let callStatsMacTests = Target.target(
     name: "CallStatsMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.CallStatsMacTests",
+    bundleId: "io.github.eugenehil.herald.CallStatsMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
     sources: ["Modules/CallStats/Tests/**"],
@@ -444,7 +445,7 @@ private let calls = Target.target(
     name: "Calls",
     destinations: [.iPhone, .mac],
     product: .framework,
-    bundleId: "io.github.eugenehil.linko.Calls",
+    bundleId: "io.github.eugenehil.herald.Calls",
     deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
     infoPlist: .default,
     sources: ["Modules/Calls/Sources/**"],
@@ -461,7 +462,7 @@ private let callsTests = Target.target(
     name: "CallsTests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.CallsTests",
+    bundleId: "io.github.eugenehil.herald.CallsTests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
     sources: ["Modules/Calls/Tests/**"],
@@ -479,7 +480,7 @@ private let callsMacTests = Target.target(
     name: "CallsMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.CallsMacTests",
+    bundleId: "io.github.eugenehil.herald.CallsMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
     sources: ["Modules/Calls/Tests/**"],
@@ -510,7 +511,7 @@ private let callKitIntegration = Target.target(
     name: "CallKitIntegration",
     destinations: [.iPhone, .mac],
     product: .framework,
-    bundleId: "io.github.eugenehil.linko.CallKitIntegration",
+    bundleId: "io.github.eugenehil.herald.CallKitIntegration",
     deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
     infoPlist: .default,
     sources: ["Modules/CallKitIntegration/Sources/**"],
@@ -527,7 +528,7 @@ private let callKitIntegrationTests = Target.target(
     name: "CallKitIntegrationTests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.CallKitIntegrationTests",
+    bundleId: "io.github.eugenehil.herald.CallKitIntegrationTests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
     sources: ["Modules/CallKitIntegration/Tests/**"],
@@ -545,7 +546,7 @@ private let callKitIntegrationMacTests = Target.target(
     name: "CallKitIntegrationMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.CallKitIntegrationMacTests",
+    bundleId: "io.github.eugenehil.herald.CallKitIntegrationMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
     sources: ["Modules/CallKitIntegration/Tests/**"],
@@ -574,7 +575,7 @@ private let fileTransfer = Target.target(
     name: "FileTransfer",
     destinations: [.iPhone, .mac],
     product: .framework,
-    bundleId: "io.github.eugenehil.linko.FileTransfer",
+    bundleId: "io.github.eugenehil.herald.FileTransfer",
     deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
     infoPlist: .default,
     sources: ["Modules/FileTransfer/Sources/**"],
@@ -591,7 +592,7 @@ private let fileTransferTests = Target.target(
     name: "FileTransferTests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.FileTransferTests",
+    bundleId: "io.github.eugenehil.herald.FileTransferTests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
     sources: ["Modules/FileTransfer/Tests/**"],
@@ -606,7 +607,7 @@ private let fileTransferMacTests = Target.target(
     name: "FileTransferMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.FileTransferMacTests",
+    bundleId: "io.github.eugenehil.herald.FileTransferMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
     sources: ["Modules/FileTransfer/Tests/**"],
@@ -637,7 +638,7 @@ private func featureTarget(
         name: name,
         destinations: [.iPhone, .mac],
         product: .framework,
-        bundleId: "io.github.eugenehil.linko.\(name)",
+        bundleId: "io.github.eugenehil.herald.\(name)",
         deploymentTargets: .multiplatform(iOS: "18.0", macOS: "15.0"),
         infoPlist: .default,
         sources: ["Modules/Features/\(name)/Sources/**"],
@@ -657,7 +658,7 @@ private func featureTestsTarget(
         name: "\(name)\(suffix)",
         destinations: destinations,
         product: .unitTests,
-        bundleId: "io.github.eugenehil.linko.\(name)\(suffix)",
+        bundleId: "io.github.eugenehil.herald.\(name)\(suffix)",
         deploymentTargets: isMac ? .macOS("15.0") : .iOS("18.0"),
         infoPlist: .default,
         sources: ["Modules/Features/\(name)/Tests/**"],
@@ -827,31 +828,31 @@ private let callMacTests = featureTestsTarget(
 // seeds a synthetic session under the test host), the composition smoke
 // builds the full graph over the real composition root.
 private let iosAppTests = Target.target(
-    name: "LinkoiOSTests",
+    name: "HeraldiOSTests",
     destinations: [.iPhone],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.LinkoiOSTests",
+    bundleId: "io.github.eugenehil.herald.HeraldiOSTests",
     deploymentTargets: .iOS("18.0"),
     infoPlist: .default,
-    sources: ["Apps/LinkoiOSTests/**"],
-    dependencies: [.target(name: "LinkoiOS")],
+    sources: ["Apps/HeraldiOSTests/**"],
+    dependencies: [.target(name: "HeraldiOS")],
     settings: .settings(base: signingSettings.merging(sharedSettings) { _, shared in shared })
 )
 
 private let macAppTests = Target.target(
-    name: "LinkoMacTests",
+    name: "HeraldMacTests",
     destinations: [.mac],
     product: .unitTests,
-    bundleId: "io.github.eugenehil.linko.LinkoMacTests",
+    bundleId: "io.github.eugenehil.herald.HeraldMacTests",
     deploymentTargets: .macOS("15.0"),
     infoPlist: .default,
-    sources: ["Apps/LinkoMacTests/**"],
-    dependencies: [.target(name: "LinkoMac")],
+    sources: ["Apps/HeraldMacTests/**"],
+    dependencies: [.target(name: "HeraldMac")],
     settings: .settings(base: signingSettings.merging(sharedSettings) { _, shared in shared })
 )
 
 let project = Project(
-    name: "Linko",
+    name: "Herald",
     targets: [
         iosApp,
         macApp,
@@ -1070,24 +1071,24 @@ let project = Project(
         // The app smoke schemes (Task 13 part 2): the test host boots the
         // real app on the simulator / macOS.
         .scheme(
-            name: "LinkoiOSTests",
-            buildAction: .buildAction(targets: ["LinkoiOSTests"]),
-            testAction: .targets(["LinkoiOSTests"])
+            name: "HeraldiOSTests",
+            buildAction: .buildAction(targets: ["HeraldiOSTests"]),
+            testAction: .targets(["HeraldiOSTests"])
         ),
         .scheme(
-            name: "LinkoMacTests",
-            buildAction: .buildAction(targets: ["LinkoMacTests"]),
-            testAction: .targets(["LinkoMacTests"])
+            name: "HeraldMacTests",
+            buildAction: .buildAction(targets: ["HeraldMacTests"]),
+            testAction: .targets(["HeraldMacTests"])
         ),
         // The app build schemes (e2e rehearsal + future CI): explicit
         // schemes so the app targets are buildable without a test host.
         .scheme(
-            name: "LinkoiOS",
-            buildAction: .buildAction(targets: ["LinkoiOS"])
+            name: "HeraldiOS",
+            buildAction: .buildAction(targets: ["HeraldiOS"])
         ),
         .scheme(
-            name: "LinkoMac",
-            buildAction: .buildAction(targets: ["LinkoMac"])
+            name: "HeraldMac",
+            buildAction: .buildAction(targets: ["HeraldMac"])
         ),
     ]
 )

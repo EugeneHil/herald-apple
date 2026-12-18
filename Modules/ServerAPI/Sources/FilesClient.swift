@@ -1,7 +1,7 @@
 // FilesClient (Plan 4 Task 11): the two server file endpoints —
 // PUT /api/v1/files (the reply is {"fileId","sha256","size"}; the server
 // caps uploads at 100 MB / per-user quota / 30-day TTL) and
-// GET /api/v1/files/{id} (the bytes plus the digest in X-Linko-Sha256).
+// GET /api/v1/files/{id} (the bytes plus the digest in X-Herald-Sha256).
 // Both are Bearer-authenticated like every other ServerAPI client. Uploads
 // stream from disk: the body rides an InputStream, so a 100 MB file never
 // sits in memory as one Data.
@@ -71,7 +71,7 @@ public struct FilesClient: Sendable {
         return FileUploadReply(fileId: reply.fileId, sha256: reply.sha256, size: reply.size)
     }
 
-    /// GETs the stored bytes; `sha256` is the server's X-Linko-Sha256 value
+    /// GETs the stored bytes; `sha256` is the server's X-Herald-Sha256 value
     /// (nil when the header is absent, which callers treat as an error).
     public func download(fileId: String) async throws -> (data: Data, sha256: String?) {
         let token = try await token()
@@ -90,7 +90,7 @@ public struct FilesClient: Sendable {
         guard http.statusCode == 200 else {
             throw APIError.server(http.statusCode)
         }
-        return (data, http.value(forHTTPHeaderField: "X-Linko-Sha256"))
+        return (data, http.value(forHTTPHeaderField: "X-Herald-Sha256"))
     }
 
     private func token() async throws -> String {

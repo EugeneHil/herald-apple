@@ -123,7 +123,7 @@ final class CoreBridgeBoundaryTests: XCTestCase {
 
     func test_chunk_framing_roundtrip() throws {
         let fileId = Data((0 ..< 16).map { UInt8($0) })
-        let payload = Data("hello linko".utf8)
+        let payload = Data("hello herald".utf8)
 
         let frame = try XCTUnwrap(LKFileChunker.frameChunk(fileId: fileId, index: 3, payload: payload))
         let parsed = try XCTUnwrap(LKFileChunker.parse(frame: frame))
@@ -138,34 +138,34 @@ final class CoreBridgeBoundaryTests: XCTestCase {
     }
 
     func test_reassembler_corrupt_payload_fails() {
-        // "linko" split into the 4-byte chunk "link" and the 1-byte last chunk
-        // "o"; the last chunk arrives bit-flipped: the size matches so it is
+        // "herald" split into the 4-byte chunk "hera" and the 2-byte last chunk
+        // "ld"; the last chunk arrives bit-flipped: the size matches so it is
         // stored, but the digest check must never hand out wrong bytes.
-        let content = Data("linko".utf8)
+        let content = Data("herald".utf8)
         let digest = SHA256.hash(data: content).map { String(format: "%02x", $0) }.joined()
-        let manifest = LKFileManifest.make(name: "hello.txt", size: 5, sha256Hex: digest, chunkSize: 4)
+        let manifest = LKFileManifest.make(name: "hello.txt", size: 6, sha256Hex: digest, chunkSize: 4)
         XCTAssertEqual(manifest.chunkCount, 2)
         XCTAssertEqual(manifest.chunkSize, 4)
 
         let reassembler = LKFileReassembler(manifest: manifest)
-        XCTAssertEqual(reassembler.addChunk(index: 0, payload: Data("link".utf8)), .accepted)
+        XCTAssertEqual(reassembler.addChunk(index: 0, payload: Data("hera".utf8)), .accepted)
         XCTAssertEqual(
-            reassembler.addChunk(index: 1, payload: Data("o?".utf8)),
+            reassembler.addChunk(index: 1, payload: Data("ld?".utf8)),
             .unexpected,
-            "the last chunk is 1 byte: 2 bytes exceed the manifest's expectation"
+            "the last chunk is 2 bytes: 3 bytes exceed the manifest's expectation"
         )
-        XCTAssertEqual(reassembler.addChunk(index: 1, payload: Data("O".utf8)), .accepted, "a same-size corrupt chunk passes the size gate")
-        XCTAssertEqual(reassembler.receivedBytes, 5)
+        XCTAssertEqual(reassembler.addChunk(index: 1, payload: Data("lD".utf8)), .accepted, "a same-size corrupt chunk passes the size gate")
+        XCTAssertEqual(reassembler.receivedBytes, 6)
         XCTAssertNil(reassembler.takeIfCompleteAndValid(), "corrupt bytes must never complete")
 
         // The stored corrupt bytes stand; re-delivering the index is a duplicate.
-        XCTAssertEqual(reassembler.addChunk(index: 1, payload: Data("o".utf8)), .duplicate)
+        XCTAssertEqual(reassembler.addChunk(index: 1, payload: Data("ld".utf8)), .duplicate)
         XCTAssertNil(reassembler.takeIfCompleteAndValid())
 
         // A clean assembly over the same manifest does complete.
         let clean = LKFileReassembler(manifest: manifest)
-        XCTAssertEqual(clean.addChunk(index: 1, payload: Data("o".utf8)), .accepted)
-        XCTAssertEqual(clean.addChunk(index: 0, payload: Data("link".utf8)), .accepted)
+        XCTAssertEqual(clean.addChunk(index: 1, payload: Data("ld".utf8)), .accepted)
+        XCTAssertEqual(clean.addChunk(index: 0, payload: Data("hera".utf8)), .accepted)
         XCTAssertEqual(clean.takeIfCompleteAndValid(), content)
 
         // Outside the manifest: unexpected, never stored. A stored index wins

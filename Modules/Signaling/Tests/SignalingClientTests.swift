@@ -164,7 +164,7 @@ final class SignalingClientTests: XCTestCase {
     // MARK: - Plan test name: test_send_uses_bearer_token
 
     func test_send_uses_bearer_token() async throws {
-        let token = "linko-device-token-abc"
+        let token = "herald-device-token-abc"
         let logger = RecordingLogger()
         let started = try await startConnectedClient(autoPong: false, token: token, logging: logger)
         let (client, factory, collector) = (started.client, started.factory, started.collector)
@@ -209,7 +209,7 @@ final class SignalingClientTests: XCTestCase {
     /// collector to stop the client.
     private func startConnectedClient(
         autoPong: Bool,
-        token: String = "linko-test-device-token",
+        token: String = "herald-test-device-token",
         logging: SignalingLogging = RecordingLogger()
     ) async throws -> StartedClient {
         let factory = FakeSessionFactory(autoPong: autoPong)

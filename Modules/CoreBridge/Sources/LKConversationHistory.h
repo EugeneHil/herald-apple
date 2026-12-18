@@ -1,5 +1,5 @@
-// Objective-C wrapper over the linko-core message sync helpers
-// (include/linko/sync.hpp): ConversationHistory holds the messages of one
+// Objective-C wrapper over the herald-core message sync helpers
+// (include/herald/sync.hpp): ConversationHistory holds the messages of one
 // conversation ordered by the server-assigned seq, makes adds idempotent by
 // id and tracks receipts as monotonic watermarks (read implies delivered,
 // receipts never regress). Every C++ error path returns nil/false here; no
@@ -11,7 +11,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// linko::ReceiptState — receipt snapshot for one message, derived from the
+/// herald::ReceiptState — receipt snapshot for one message, derived from the
 /// conversation's delivered/read watermarks.
 @interface LKReceiptState : NSObject
 @property (nonatomic, readonly) BOOL delivered;
@@ -28,7 +28,7 @@ typedef NS_ENUM(NSInteger, LKAddError) {
     LKAddErrorInvalidSeq,  // seq <= 0; a server seq starts at 1
 };
 
-/// linko::ConversationHistory — the messages of one conversation plus its
+/// herald::ConversationHistory — the messages of one conversation plus its
 /// receipt watermarks. A pure value wrapper: no I/O, no clocks.
 @interface LKConversationHistory : NSObject
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
