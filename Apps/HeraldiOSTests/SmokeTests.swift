@@ -79,4 +79,27 @@ final class LaunchSmokeTests: XCTestCase {
         XCTAssertEqual(graph.deviceId, "42")
         XCTAssertFalse(graph.callLayout.showsCallScreen)
     }
+
+    func test_test_host_session_stays_out_of_real_defaults() throws {
+        // The root seeds the smoke session into its launch store at init.
+        // Under a test host that store must be process-private: a write
+        // through it never reaches the user's real defaults — the smoke
+        // session would otherwise overwrite a registered session and
+        // outlive the test run.
+        let root = try XCTUnwrap(RootState.shared)
+        XCTAssertEqual(
+            SessionConfigStore(defaults: root.defaults).load()?.host,
+            "smoke.herald.test",
+            "the smoke session lives in the root's launch store"
+        )
+
+        // Unique per run: a marker left behind by an older, leaky build
+        // must not fail this test.
+        let marker = "io.github.eugenehil.herald.tests.launch-store-marker.\(UUID().uuidString)"
+        root.defaults.setData(Data([42]), forKey: marker)
+        XCTAssertNil(
+            UserDefaults.standard.data(forKey: marker),
+            "a write through the test host's launch store reached the real defaults"
+        )
+    }
 }
