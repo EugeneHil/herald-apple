@@ -63,7 +63,6 @@ private final class ManualClock: @unchecked Sendable {
     }
 }
 
-@MainActor
 final class ConversationKeptFileTests: XCTestCase {
     private let sha = String(repeating: "ab", count: 32)
     private let clock = ManualClock(Date(timeIntervalSince1970: 1_700_000_000))
@@ -88,6 +87,7 @@ final class ConversationKeptFileTests: XCTestCase {
 
     /// A view model whose receive seam is a real store with a tiny cap
     /// (two ten-byte copies fit; the third makes room).
+    @MainActor
     private func makeViewModel() throws -> (viewModel: ConversationViewModel, store: ReceivedFileStore) {
         let store = ReceivedFileStore(directory: directory, maxBytes: 25, now: clock.now)
         let messages = try Fixtures.inMemoryStore()
@@ -123,6 +123,7 @@ final class ConversationKeptFileTests: XCTestCase {
         }
     }
 
+    @MainActor
     func test_the_shown_copy_survives_an_overflowing_save() async throws {
         let (viewModel, store) = try makeViewModel()
         let notes = file()
@@ -140,6 +141,7 @@ final class ConversationKeptFileTests: XCTestCase {
         XCTAssertFalse(kept(store, notes), "nothing holds the copy once the preview is gone")
     }
 
+    @MainActor
     func test_opening_the_copy_shown_again_keeps_it_held() async throws {
         let (viewModel, store) = try makeViewModel()
         let notes = file()
@@ -152,6 +154,7 @@ final class ConversationKeptFileTests: XCTestCase {
         XCTAssertTrue(kept(store, notes), "the same copy, opened again, is still held")
     }
 
+    @MainActor
     func test_an_evicted_copy_fails_to_open_as_not_on_this_device() async throws {
         let (viewModel, store) = try makeViewModel()
         let notes = file()
@@ -166,6 +169,7 @@ final class ConversationKeptFileTests: XCTestCase {
         XCTAssertEqual(viewModel.fileFailure?.message, "This file is not on this device")
     }
 
+    @MainActor
     func test_an_evicted_server_file_is_fetched_again() async throws {
         let (viewModel, store) = try makeViewModel()
         let report = file("report.pdf", transport: "server")
@@ -180,6 +184,7 @@ final class ConversationKeptFileTests: XCTestCase {
         XCTAssertTrue(kept(store, report), "and kept once more")
     }
 
+    @MainActor
     func test_dismissing_the_preview_lets_the_copy_go() async throws {
         let context = try Scenario.context(store: Fixtures.inMemoryStore())
         let keptCopy = URL(fileURLWithPath: "/tmp/kept-notes.txt")
@@ -191,6 +196,7 @@ final class ConversationKeptFileTests: XCTestCase {
         XCTAssertEqual(context.receiving.released, [keptCopy], "the preview lets go of the copy it showed")
     }
 
+    @MainActor
     func test_opening_another_file_lets_the_copy_shown_before_go() async throws {
         let context = try Scenario.context(store: Fixtures.inMemoryStore())
         let first = URL(fileURLWithPath: "/tmp/kept-first.txt")
@@ -205,6 +211,7 @@ final class ConversationKeptFileTests: XCTestCase {
         XCTAssertEqual(context.viewModel.previewURL, second)
     }
 
+    @MainActor
     func test_opening_the_copy_shown_again_releases_nothing() async throws {
         let context = try Scenario.context(store: Fixtures.inMemoryStore())
         let keptCopy = URL(fileURLWithPath: "/tmp/kept-notes.txt")
@@ -220,6 +227,7 @@ final class ConversationKeptFileTests: XCTestCase {
         XCTAssertEqual(context.receiving.released, [keptCopy], "let go once, with the preview")
     }
 
+    @MainActor
     func test_leaving_the_conversation_lets_the_shown_copy_go() async throws {
         let context = try Scenario.context(store: Fixtures.inMemoryStore())
         let keptCopy = URL(fileURLWithPath: "/tmp/kept-notes.txt")
