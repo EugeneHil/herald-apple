@@ -17,6 +17,9 @@ public protocol FileReceiving: Sendable {
     /// As `download(_:)`, reporting the received bytes to `progress` as they
     /// arrive — the same progress the data-channel path streams.
     func download(_ file: FileMeta, progress: @escaping TransferProgressReport) async throws -> URL
+    /// The copy a `localCopy`/`download` handed out is no longer shown: the
+    /// receiver may let it go.
+    func previewEnded(for url: URL)
 }
 
 public extension FileReceiving {
@@ -25,6 +28,9 @@ public extension FileReceiving {
     func download(_ file: FileMeta, progress _: @escaping TransferProgressReport) async throws -> URL {
         try await download(file)
     }
+
+    /// A receiver that holds nothing has nothing to let go.
+    func previewEnded(for _: URL) {}
 }
 
 /// Why opening a file failed, for the bubble it belongs to.

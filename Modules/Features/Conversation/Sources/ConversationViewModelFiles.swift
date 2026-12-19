@@ -155,7 +155,7 @@ public extension ConversationViewModel {
     func open(_ file: FileMeta) async {
         fileFailure = nil
         if let kept = receiving.localCopy(of: file) {
-            previewURL = kept
+            preview(kept)
             return
         }
         guard file.transport == "server" else {
@@ -175,15 +175,28 @@ public extension ConversationViewModel {
             fileProgress.clear(file.fileId)
         }
         do {
-            previewURL = try await receiving.download(file, progress: reports.report)
+            let fetched = try await receiving.download(file, progress: reports.report)
+            preview(fetched)
         } catch {
             fileFailure = FileOpenFailure(fileId: file.fileId, message: "The file could not be fetched")
         }
         await reports.close()
     }
 
-    /// The preview was dismissed.
+    /// Shows `url` in the preview. The copy shown before is let go — unless
+    /// it is the same copy, opened again.
+    func preview(_ url: URL) {
+        if let shown = previewURL, shown != url {
+            receiving.previewEnded(for: shown)
+        }
+        previewURL = url
+    }
+
+    /// The preview was dismissed: the copy it showed is let go.
     func dismissPreview() {
+        if let shown = previewURL {
+            receiving.previewEnded(for: shown)
+        }
         previewURL = nil
     }
 }
