@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the herald-core submodule (pin: herald-core develop e9ce07b, the
+# Builds the herald-core submodule (pin: herald-core develop b9360df, the
 # project-rename commit; the next tag is the owner's release decision) into a
 # static library for one
 # Apple destination (ADR-0004; xcframework alternative rejected there).
