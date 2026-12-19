@@ -30,6 +30,47 @@ private final class SmokeDefaults: DefaultsWriting, @unchecked Sendable {
 @MainActor
 final class CompositionSmokeTests: XCTestCase {
     func test_mac_root_builds_full_graph() async throws {
+        let built = await Self.buildGraph()
+        let graph = try XCTUnwrap(built, "the graph builds over a valid config")
+
+        XCTAssertFalse(graph.callLayout.showsCallScreen, "no call is live at composition")
+        XCTAssertEqual(graph.coordinator.currentState.kind, .idle)
+        XCTAssertTrue(graph.chatsViewModel.rows.isEmpty)
+        // A conversation view model composes from the graph's multiplexer
+        // branches (its streams are subscribed lazily per selection).
+        let conversation = graph.makeConversationViewModel(peer: "bob")
+        XCTAssertTrue(conversation.rows.isEmpty)
+        graph.stop()
+    }
+
+    func test_mac_view_model_starting_after_a_disconnect_shows_offline() async throws {
+        let built = await Self.buildGraph()
+        let graph = try XCTUnwrap(built, "the graph builds over a valid config")
+        defer { graph.stop() }
+
+        // The service reports a disconnect. An already-started view model
+        // shows it, which also guarantees the event passed the
+        // multiplexer...
+        graph.settingsViewModel.start()
+        await graph.messaging.handle(.disconnected(code: 1006))
+        try await Self.waitUntil("the disconnect never reached a running view model") {
+            !graph.settingsViewModel.online
+        }
+
+        // ...then a conversation opens. Its view model subscribes after the
+        // fact: the connection state is state, not news, so it must start
+        // from the current state instead of its online default.
+        let conversation = graph.makeConversationViewModel(peer: "bob")
+        conversation.start()
+        try await Self.waitUntil("a view model that started after the disconnect stayed online") {
+            !conversation.online
+        }
+        XCTAssertTrue(conversation.showOfflineBanner)
+    }
+
+    /// The composition over the synthetic config (nothing is sent: the
+    /// smoke host is unroutable).
+    private static func buildGraph() async -> SessionGraph? {
         let defaults = SmokeDefaults()
         let configStore = SessionConfigStore(defaults: defaults)
         let config = SessionConfig(
@@ -38,24 +79,26 @@ final class CompositionSmokeTests: XCTestCase {
             pin: "c21va2Rldg==",
             username: "smoke-user"
         )
-
-        let graph = await SessionGraph.build(
+        return await SessionGraph.build(
             config: config,
             deviceId: "42",
             defaults: defaults,
             configStore: configStore,
             makeReporting: makePlatformReporting
         )
+    }
 
-        let unwrapped = try XCTUnwrap(graph, "the graph builds over a valid config")
-        XCTAssertFalse(unwrapped.callLayout.showsCallScreen, "no call is live at composition")
-        XCTAssertEqual(unwrapped.coordinator.currentState.kind, .idle)
-        XCTAssertTrue(unwrapped.chatsViewModel.rows.isEmpty)
-        // A conversation view model composes from the graph's multiplexer
-        // branches (its streams are subscribed lazily per selection).
-        let conversation = unwrapped.makeConversationViewModel(peer: "bob")
-        XCTAssertTrue(conversation.rows.isEmpty)
-        unwrapped.stop()
+    /// Polls `condition` until it holds; fails the test when it does not
+    /// within 5 s.
+    private static func waitUntil(_ failure: String, _ condition: @MainActor () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(5)
+        while !condition() {
+            guard Date() < deadline else {
+                XCTFail(failure)
+                return
+            }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
     }
 }
 
