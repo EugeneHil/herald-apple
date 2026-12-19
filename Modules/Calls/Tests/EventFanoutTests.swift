@@ -91,6 +91,65 @@ final class EventFanoutTests: XCTestCase {
         XCTAssertTrue(lateReceived.isEmpty, "a late subscriber sees the finished source")
     }
 
+    func test_multiplexer_replays_the_newest_state_to_a_late_branch() async {
+        // Negative elements are state (each replaces the previous one),
+        // positive ones are news. A branch subscribing after a state passed
+        // starts from that state.
+        let (source, sourceContinuation) = AsyncStream.makeStream(of: Int.self, bufferingPolicy: .unbounded)
+        let multiplexer = EventMultiplexer(source, replayLatestWhere: { $0 < 0 })
+        let probe = multiplexer.subscribe()
+
+        sourceContinuation.yield(-1)
+        sourceContinuation.yield(5)
+        sourceContinuation.yield(-2)
+
+        // The probe branch proves the pump passed the state by before the
+        // late branch subscribes.
+        var probeReceived: [Int] = []
+        for await element in probe {
+            probeReceived.append(element)
+            if element == -2 {
+                break
+            }
+        }
+        XCTAssertEqual(probeReceived, [-1, 5, -2])
+
+        let late = multiplexer.subscribe()
+        sourceContinuation.yield(7)
+
+        var received: [Int] = []
+        for await element in late {
+            received.append(element)
+            if element == 7 {
+                break
+            }
+        }
+        XCTAssertEqual(
+            received,
+            [-2, 7],
+            "a late branch starts from the newest state; older states and earlier news are not replayed"
+        )
+    }
+
+    func test_multiplexer_state_replay_delivers_each_element_once_to_early_branches() async {
+        let (source, sourceContinuation) = AsyncStream.makeStream(of: Int.self, bufferingPolicy: .unbounded)
+        let multiplexer = EventMultiplexer(source, replayLatestWhere: { $0 < 0 })
+        let branch = multiplexer.subscribe()
+
+        sourceContinuation.yield(3)
+        sourceContinuation.yield(-1)
+        sourceContinuation.yield(4)
+
+        var received: [Int] = []
+        for await element in branch {
+            received.append(element)
+            if element == 4 {
+                break
+            }
+        }
+        XCTAssertEqual(received, [3, -1, 4], "a branch that predates the state sees the plain flow")
+    }
+
     func test_fanout_map_transforms_elements() async {
         let (source, sourceContinuation) = AsyncStream.makeStream(of: String.self, bufferingPolicy: .unbounded)
         let mapped = fanoutMap(source) { Int($0) ?? 0 }
