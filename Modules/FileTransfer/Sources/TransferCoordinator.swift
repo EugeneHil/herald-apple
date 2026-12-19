@@ -45,7 +45,8 @@ public actor TransferCoordinator {
 
     private let signaling: any TransferSignaling
     let recorder: any CompletedTransferRecording
-    private let server: ServerFileTransfer
+    /// Internal: the server-upload extension reports the upload's bytes.
+    let server: ServerFileTransfer
     /// Internal: the incoming lifecycle keeps a completed file's bytes here.
     let receivedFiles: any ReceivedFileStoring
     let nowMs: @Sendable () -> Int64
@@ -162,23 +163,7 @@ public actor TransferCoordinator {
         callId: String,
         peer: String
     ) async throws -> CompletedTransfer {
-        guard !activeServerCalls.contains(callId) else {
-            throw TransferError.transferAlreadyActive
-        }
-        activeServerCalls.insert(callId)
-        defer { activeServerCalls.remove(callId) }
-        let reply = try await server.upload(fileURL: fileURL)
-        let completed = CompletedTransfer(
-            callId: callId,
-            fileId: reply.fileId,
-            name: fileURL.lastPathComponent,
-            size: reply.size,
-            sha256: reply.sha256,
-            transport: .server
-        )
-        await recordCompletion(completed, to: peer)
-        eventsContinuation.yield(.completed(completed))
-        return completed
+        try await sendViaServer(fileURL: fileURL, callId: callId, peer: peer, progress: { _ in })
     }
 
     /// Signaling envelopes: file.offer creates the receiver, file.accept

@@ -4,9 +4,13 @@
 // GET /api/v1/files/{id} (the bytes plus the digest in X-Herald-Sha256).
 // Both are Bearer-authenticated like every other ServerAPI client. Uploads
 // stream from disk: the body rides an InputStream, so a 100 MB file never
-// sits in memory as one Data.
+// sits in memory as one Data. Each endpoint also has a progress-capable
+// variant that reports the body's bytes while it moves.
 
 import Foundation
+
+/// Reports nothing: the reporter of the plain paths.
+private let noProgress: HTTPProgress = { _, _ in }
 
 /// The server's upload reply: the server-assigned 32-hex-char file id, the
 /// digest it computed over the stored bytes and the stored size.
@@ -38,11 +42,18 @@ public struct FilesClient: Sendable {
     /// reply. The digest verification is the caller's (ServerFileTransfer)
     /// — the client only carries bytes and headers.
     public func upload(fileURL: URL) async throws -> FileUploadReply {
+        try await upload(fileURL: fileURL, progress: noProgress)
+    }
+
+    /// As `upload(fileURL:)`, reporting the body's bytes while they are
+    /// sent: `transferred` never exceeds the file and `total` is its size.
+    public func upload(fileURL: URL, progress: @escaping HTTPProgress) async throws -> FileUploadReply {
         let token = try await token()
         let attributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)
         guard let number = attributes[.size] as? NSNumber, let stream = InputStream(url: fileURL) else {
             throw APIError.malformedResponse
         }
+        let size = number.int64Value
 
         var request = URLRequest(url: baseURL.appendingPathComponent("api/v1/files"))
         request.httpMethod = "PUT"
@@ -50,10 +61,14 @@ public struct FilesClient: Sendable {
         // The upload handler answers 411 without a length (Plan 3 Task 8);
         // for a body stream the explicit length is what makes URLSession
         // send one instead of chunked transfer encoding.
-        request.setValue("\(number.int64Value)", forHTTPHeaderField: "Content-Length")
+        request.setValue("\(size)", forHTTPHeaderField: "Content-Length")
         request.httpBodyStream = stream
 
-        let (data, response) = try await transport.data(for: request)
+        // The transport's raw count includes the request headers and may
+        // start before a total is known; the caller hears about the file only.
+        let (data, response) = try await transport.data(for: request) { sent, _ in
+            progress(min(sent, size), size)
+        }
         guard let http = response as? HTTPURLResponse else {
             throw APIError.malformedResponse
         }
@@ -74,6 +89,14 @@ public struct FilesClient: Sendable {
     /// GETs the stored bytes; `sha256` is the server's X-Herald-Sha256 value
     /// (nil when the header is absent, which callers treat as an error).
     public func download(fileId: String) async throws -> (data: Data, sha256: String?) {
+        try await download(fileId: fileId, progress: noProgress)
+    }
+
+    /// As `download(fileId:)`, reporting the body's bytes while they arrive.
+    public func download(
+        fileId: String,
+        progress: @escaping HTTPProgress
+    ) async throws -> (data: Data, sha256: String?) {
         let token = try await token()
         var request = URLRequest(
             url: baseURL
@@ -83,7 +106,7 @@ public struct FilesClient: Sendable {
         request.httpMethod = "GET"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await transport.data(for: request)
+        let (data, response) = try await transport.data(for: request, progress: progress)
         guard let http = response as? HTTPURLResponse else {
             throw APIError.malformedResponse
         }

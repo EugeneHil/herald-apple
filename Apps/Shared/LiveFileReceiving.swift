@@ -16,10 +16,15 @@ struct LiveFileReceiving: FileReceiving {
     }
 
     func download(_ file: FileMeta) async throws -> URL {
-        // ServerFileTransfer verifies the digest before it writes anything.
+        try await download(file, progress: { _ in })
+    }
+
+    /// ServerFileTransfer verifies the digest before it writes anything and
+    /// reports the received bytes under the file's own id.
+    func download(_ file: FileMeta, progress: @escaping TransferProgressReport) async throws -> URL {
         let fetched = FileManager.default.temporaryDirectory
             .appendingPathComponent("herald-fetched-\(UUID().uuidString)", isDirectory: false)
-        try await server.download(fileId: file.fileId, destination: fetched)
+        try await server.download(fileId: file.fileId, destination: fetched, progress: progress)
         defer { try? FileManager.default.removeItem(at: fetched) }
         let bytes = try Data(contentsOf: fetched)
         guard let kept = store.save(bytes, name: file.name, sha256: file.sha256) else {

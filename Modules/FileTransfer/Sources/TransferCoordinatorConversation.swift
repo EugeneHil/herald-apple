@@ -2,23 +2,45 @@
 // "send a file" picks the transport — over the call's data channel while a
 // call with the peer has one open (spec 4.2), via the server otherwise —
 // and a call's end releases its channel so a later send never picks a dead
-// one. Split into an extension so each file stays inside the lint budgets.
+// one. The progress-capable variants report a server upload's bytes to
+// their caller; a data-channel send's progress rides the transfer events.
+// Split into an extension so each file stays inside the lint budgets.
 
 import Foundation
 
 extension TransferCoordinator: FileSending {
     public func send(fileURL: URL, to peer: String) async throws -> FileSendRoute {
+        try await send(fileURL: fileURL, to: peer, progress: { _ in })
+    }
+
+    public func sendViaServer(fileURL: URL, to peer: String) async throws {
+        try await sendViaServer(fileURL: fileURL, to: peer, progress: { _ in })
+    }
+
+    public func send(
+        fileURL: URL,
+        to peer: String,
+        progress: @escaping TransferProgressReport
+    ) async throws -> FileSendRoute {
         let liveCall = peers.first { $0.value == peer && channels[$0.key] != nil }?.key
         if let callId = liveCall, let channel = channels[callId] {
             let fileId = try await sendFile(fileURL: fileURL, callId: callId, peer: peer, channel: channel)
             return .peerToPeer(callId: callId, fileId: fileId)
         }
-        try await sendViaServer(fileURL: fileURL, callId: Self.conversationScope(peer: peer), peer: peer)
+        try await sendViaServer(
+            fileURL: fileURL, callId: Self.conversationScope(peer: peer), peer: peer, progress: progress
+        )
         return .server
     }
 
-    public func sendViaServer(fileURL: URL, to peer: String) async throws {
-        try await sendViaServer(fileURL: fileURL, callId: Self.conversationScope(peer: peer), peer: peer)
+    public func sendViaServer(
+        fileURL: URL,
+        to peer: String,
+        progress: @escaping TransferProgressReport
+    ) async throws {
+        try await sendViaServer(
+            fileURL: fileURL, callId: Self.conversationScope(peer: peer), peer: peer, progress: progress
+        )
     }
 
     /// The call with `callId` ended and its data channel is gone. Offers

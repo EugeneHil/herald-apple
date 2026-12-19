@@ -1,8 +1,10 @@
 // ConversationViewModel files (e2e item 7): the transfer half of the
 // conversation state — files picked here from the pick until their message
-// lands, and opening received files. An extension so the view model's own
-// file stays inside the lint budgets; the stored properties it drives live
-// with the class.
+// lands, and opening received files. A server upload and a server download
+// report their bytes to this view model directly and move the same bar the
+// data-channel events move. An extension so the view model's own file stays
+// inside the lint budgets; the stored properties it drives live with the
+// class.
 
 import FileTransfer
 import Foundation
@@ -13,10 +15,7 @@ public extension ConversationViewModel {
         fileProgress.handle(event)
         switch event {
         case let .progress(progress):
-            let fraction = progress.totalBytes > 0
-                ? Double(progress.bytesTransferred) / Double(progress.totalBytes)
-                : nil
-            update(fileId: progress.fileId) { $0.state = .sending(progress: fraction) }
+            update(fileId: progress.fileId) { $0.advance(to: progress) }
         case let .completed(completed):
             // Recorded as a message: the history shows the file from now on.
             finish(fileId: completed.fileId)
@@ -54,8 +53,13 @@ public extension ConversationViewModel {
             state: .sending(progress: nil)
         )
         outgoing.append(entry)
+        // A server upload has no transfer events of its own: its bytes are
+        // reported to the sender's caller and shown on the entry picked here.
+        let reports = ProgressRelay { [weak self] progress in
+            self?.show(progress, on: entry.id)
+        }
         do {
-            switch try await sender.send(fileURL: staged.url, to: peer) {
+            switch try await sender.send(fileURL: staged.url, to: peer, progress: reports.report) {
             case let .peerToPeer(_, fileId):
                 // Progress and the outcome arrive as transfer events.
                 update(entry.id) { file in
@@ -74,6 +78,7 @@ public extension ConversationViewModel {
                 update(entry.id) { $0.state = .failed }
             }
         }
+        await reports.close()
     }
 
     /// Spec 4.2: a data-channel send that failed goes through the server
@@ -89,8 +94,11 @@ public extension ConversationViewModel {
             file.state = .sending(progress: nil)
             file.isPeerToPeer = false
         }
+        let reports = ProgressRelay { [weak self] progress in
+            self?.show(progress, on: id)
+        }
         do {
-            try await sender.sendViaServer(fileURL: url, to: peer)
+            try await sender.sendViaServer(fileURL: url, to: peer, progress: reports.report)
             finish(id)
         } catch {
             if Task.isCancelled {
@@ -99,6 +107,13 @@ public extension ConversationViewModel {
                 update(id) { $0.state = .failed }
             }
         }
+        await reports.close()
+    }
+
+    /// Shows a server upload's progress on the entry picked here with `id`:
+    /// the same clamped, never-backward fraction the events carry.
+    func show(_ progress: TransferProgress, on id: String) {
+        update(id) { $0.advance(to: progress) }
     }
 
     /// Forgets a failed entry and its staged copy.
@@ -150,12 +165,21 @@ public extension ConversationViewModel {
             return
         }
         fetching.insert(file.fileId)
-        defer { fetching.remove(file.fileId) }
+        // The download's bytes move the bubble's bar the way a data-channel
+        // transfer's do; every report is applied before the bar is cleared.
+        let reports = ProgressRelay { [weak self] progress in
+            self?.handle(.progress(progress))
+        }
+        defer {
+            fetching.remove(file.fileId)
+            fileProgress.clear(file.fileId)
+        }
         do {
-            previewURL = try await receiving.download(file)
+            previewURL = try await receiving.download(file, progress: reports.report)
         } catch {
             fileFailure = FileOpenFailure(fileId: file.fileId, message: "The file could not be fetched")
         }
+        await reports.close()
     }
 
     /// The preview was dismissed.
