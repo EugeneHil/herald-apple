@@ -1,6 +1,20 @@
-# herald-apple
+<p align="center">
+  <img src="docs/design/herald-icon.png" width="120" alt="Herald icon"/>
+</p>
 
-iOS and macOS apps of **Herald**, a private 1:1 messenger for iPhone and Mac: text chat, audio and video calls (WebRTC; CallKit on iPhone), and file transfer — served by its own [herald-server](https://github.com/EugeneHil/herald-server). One Tuist workspace, shared Swift modules, and the [herald-core](https://github.com/EugeneHil/herald-core) C++17 core vendored as a submodule behind a single Objective-C++ bridge. Call quality is a first-class citizen: a live stats overlay in the call screen and a per-call quality report uploaded to the server.
+<h1 align="center">herald-apple</h1>
+
+<p align="center"><strong>Herald</strong> — private communication for iPhone and Mac in the Guardian ecosystem</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-iOS%20%7C%20macOS-black?logo=apple&logoColor=white" alt="iOS and macOS"/>
+  <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6"/>
+  <img src="https://img.shields.io/badge/core-C%2B%2B%2017-00599C?logo=cplusplus&logoColor=white" alt="C++17 core"/>
+</p>
+
+---
+
+iOS and macOS apps of **Herald**, the private communication application in the [Guardian](https://github.com/EugeneHil/guardian-macos) ecosystem. Herald provides 1:1 text chat, audio and video calls (WebRTC; CallKit on iPhone), and file transfer — served by its own [herald-server](https://github.com/EugeneHil/herald-server). One Tuist workspace, shared Swift modules, and the [herald-core](https://github.com/EugeneHil/herald-core) C++17 core vendored as a submodule behind a single Objective-C++ bridge. Call quality is a first-class citizen: a live stats overlay in the call screen and a per-call quality report uploaded to the server.
 
 Design: [docs/superpowers/specs/2026-10-25-herald-design.md](docs/superpowers/specs/2026-10-25-herald-design.md) (§4.3 is the module map's source of truth). Plans: [docs/superpowers/plans/](docs/superpowers/plans/). Decisions: [docs/adr/](docs/adr/) — ADR-0001 (WebRTC/CallKit/TURN spike), ADR-0004 (this repo's dependencies). E2E checklist: [docs/e2e-checklist.md](docs/e2e-checklist.md) — the device-side rows of the v0.1 acceptance scenario, recorded at LNK-41.
 
