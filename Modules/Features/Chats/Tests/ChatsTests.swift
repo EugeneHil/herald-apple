@@ -13,7 +13,7 @@ final class ChatsTests: XCTestCase {
     private let alice = "alice"
     private let bob = "bob"
 
-    private func makeContext(store: MessageStore) -> ChatsContext {
+    private func makeContext(store: MessageStore, time: MessageTimeFormatter = Fixtures.fixedTime) -> ChatsContext {
         let events = Fixtures.messagingEvents()
         let missed = Fixtures.missedCallEvents()
         let users = UserSearchingFake()
@@ -22,7 +22,8 @@ final class ChatsTests: XCTestCase {
             store: store,
             events: events.subscribe,
             missedCalls: missed.subscribe,
-            users: users
+            users: users,
+            time: time
         )
         return ChatsContext(
             viewModel: viewModel,
