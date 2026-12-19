@@ -179,7 +179,8 @@ final class SessionGraph {
             store: store,
             messaging: messaging,
             events: { messagingMux.subscribe() },
-            transfers: { transferMux.subscribe() }
+            transfers: { transferMux.subscribe() },
+            sender: transfers
         )
     }
 
@@ -213,8 +214,15 @@ final class SessionGraph {
         loops.append(Task { [callLayout, transfers] in
             for await state in layoutBranch {
                 callLayout.update(state)
-                if state.kind == .connecting || state.kind == .active {
+                switch state.kind {
+                case .connecting, .active:
                     await transfers.bindPeer(callId: state.callId, peer: state.peer)
+                case .ended:
+                    // The call's data channel is gone: release it, or a
+                    // later conversation send would pick a dead one.
+                    await transfers.endCall(callId: state.callId)
+                default:
+                    break
                 }
             }
         })

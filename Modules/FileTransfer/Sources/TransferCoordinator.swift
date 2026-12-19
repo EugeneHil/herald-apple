@@ -61,8 +61,9 @@ public actor TransferCoordinator {
     /// carry no "from").
     var peers: [String: String] = [:]
     /// callId → the call's open data channel (receive-only transfers get it
-    /// attached; sendFile stores its own).
-    private var channels: [String: any TransferChannel] = [:]
+    /// attached; sendFile stores its own). Internal: the conversation-send
+    /// extension picks a live call's channel from it.
+    var channels: [String: any TransferChannel] = [:]
 
     public init(
         signaling: any TransferSignaling,

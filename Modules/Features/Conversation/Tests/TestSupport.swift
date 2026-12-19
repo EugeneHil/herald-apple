@@ -147,12 +147,67 @@ final class EventSource<Event: Sendable>: @unchecked Sendable {
     }
 }
 
+/// The conversation's file-send seam: records every send and answers with
+/// the route (or the error) the test picked.
+final class FileSendingFake: FileSending, @unchecked Sendable {
+    private let lock = NSLock()
+    private var recordedSends: [(url: URL, peer: String)] = []
+    private var recordedServerSends: [(url: URL, peer: String)] = []
+    /// What each send read from the staged file at send time (the view
+    /// model may discard the copy right after).
+    private var recordedBytes: [Data] = []
+
+    /// What `send` answers while `error` is nil.
+    var route: FileSendRoute = .server
+    /// Thrown by `send` when set.
+    var error: Error?
+    /// Thrown by `sendViaServer` when set.
+    var serverError: Error?
+
+    func send(fileURL: URL, to peer: String) async throws -> FileSendRoute {
+        let bytes = (try? Data(contentsOf: fileURL)) ?? Data()
+        lock.withLock {
+            recordedSends.append((fileURL, peer))
+            recordedBytes.append(bytes)
+        }
+        if let error {
+            throw error
+        }
+        return route
+    }
+
+    func sendViaServer(fileURL: URL, to peer: String) async throws {
+        let bytes = (try? Data(contentsOf: fileURL)) ?? Data()
+        lock.withLock {
+            recordedServerSends.append((fileURL, peer))
+            recordedBytes.append(bytes)
+        }
+        if let serverError {
+            throw serverError
+        }
+    }
+
+    var sends: [(url: URL, peer: String)] {
+        lock.withLock { recordedSends }
+    }
+
+    var serverSends: [(url: URL, peer: String)] {
+        lock.withLock { recordedServerSends }
+    }
+
+    /// The bytes of every send, in call order.
+    var sentBytes: [Data] {
+        lock.withLock { recordedBytes }
+    }
+}
+
 struct Context {
     let viewModel: ConversationViewModel
     let outbox: Outbox
     let signaling: SignalingSendingFake
     let events: EventSource<MessagingEvent>
     let transfers: EventSource<TransferEvent>
+    let files: FileSendingFake
 }
 
 enum Scenario {
@@ -165,20 +220,23 @@ enum Scenario {
         )
         let events = EventSource<MessagingEvent>()
         let transfers = EventSource<TransferEvent>()
+        let files = FileSendingFake()
         let viewModel = ConversationViewModel(
             localUser: localUser,
             peer: peer,
             store: store,
             messaging: messaging,
             events: events.subscribe,
-            transfers: transfers.subscribe
+            transfers: transfers.subscribe,
+            sender: files
         )
         return Context(
             viewModel: viewModel,
             outbox: outbox,
             signaling: signaling,
             events: events,
-            transfers: transfers
+            transfers: transfers,
+            files: files
         )
     }
 }
