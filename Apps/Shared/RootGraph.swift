@@ -96,6 +96,8 @@ final class SessionGraph {
     let outbox: Outbox
     let messaging: MessagingService
     let transfers: TransferCoordinator
+    /// Opens received files (the kept copies and server downloads).
+    let fileReceiving: any FileReceiving
     let coordinator: CallCoordinator
     let callLayout = CallLayoutState()
     let chatsViewModel: ChatsViewModel
@@ -134,6 +136,7 @@ final class SessionGraph {
         outbox: Outbox,
         messaging: MessagingService,
         transfers: TransferCoordinator,
+        fileReceiving: any FileReceiving,
         coordinator: CallCoordinator,
         chatsViewModel: ChatsViewModel,
         settingsViewModel: SettingsViewModel,
@@ -155,6 +158,7 @@ final class SessionGraph {
         self.outbox = outbox
         self.messaging = messaging
         self.transfers = transfers
+        self.fileReceiving = fileReceiving
         self.coordinator = coordinator
         self.chatsViewModel = chatsViewModel
         self.settingsViewModel = settingsViewModel
@@ -180,7 +184,8 @@ final class SessionGraph {
             messaging: messaging,
             events: { messagingMux.subscribe() },
             transfers: { transferMux.subscribe() },
-            sender: transfers
+            sender: transfers,
+            receiving: fileReceiving
         )
     }
 

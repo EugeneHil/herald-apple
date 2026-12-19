@@ -27,6 +27,10 @@ struct GraphServices {
     let signaling: SignalingClient
     let messaging: MessagingService
     let transfers: TransferCoordinator
+    /// The server file endpoint, shared by uploads and downloads.
+    let serverFiles: ServerFileTransfer
+    /// The files this device received and keeps for opening.
+    let receivedFiles: any ReceivedFileStoring
     let engine: DefaultCallEngine
     let users: UsersClient
 }
@@ -97,6 +101,10 @@ extension SessionGraph {
             outbox: services.outbox,
             messaging: services.messaging,
             transfers: services.transfers,
+            fileReceiving: LiveFileReceiving(
+                store: services.receivedFiles,
+                server: services.serverFiles
+            ),
             coordinator: assembly.coordinator,
             chatsViewModel: fans.chatsViewModel,
             settingsViewModel: fans.settingsViewModel,
@@ -145,7 +153,14 @@ extension SessionGraph {
         )
         let files = FilesClient(baseURL: apiBase, transport: transport, tokens: tokens)
         let users = UsersClient(baseURL: apiBase, transport: transport, tokens: tokens)
-        let transfers = makeTransfers(files: files, signaling: signaling, outbox: outbox)
+        let serverFiles = ServerFileTransfer(files: files)
+        let receivedFiles = ReceivedFileStore.live()
+        let transfers = makeTransfers(
+            files: serverFiles,
+            signaling: signaling,
+            outbox: outbox,
+            receivedFiles: receivedFiles
+        )
         let engine = await makeEngine(apiBase: apiBase, transport: transport, tokens: tokens)
         return GraphServices(
             apiBase: apiBase,
@@ -156,6 +171,8 @@ extension SessionGraph {
             signaling: signaling,
             messaging: messaging,
             transfers: transfers,
+            serverFiles: serverFiles,
+            receivedFiles: receivedFiles,
             engine: engine,
             users: users
         )
@@ -164,14 +181,16 @@ extension SessionGraph {
     /// The transfer stack over the shared files client (data channel +
     /// server fallback, spec §4.2).
     private static func makeTransfers(
-        files: FilesClient,
+        files: ServerFileTransfer,
         signaling: SignalingClient,
-        outbox: Outbox
+        outbox: Outbox,
+        receivedFiles: any ReceivedFileStoring
     ) -> TransferCoordinator {
         TransferCoordinator(
             signaling: signaling,
             recorder: OutboxTransferRecorder(outbox: outbox, signaling: signaling),
-            server: ServerFileTransfer(files: files)
+            server: files,
+            receivedFiles: receivedFiles
         )
     }
 
