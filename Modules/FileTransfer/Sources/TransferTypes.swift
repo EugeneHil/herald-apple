@@ -52,7 +52,8 @@ public enum TransferTransport: String, Sendable {
 
 /// Live transfer progress for FileBubble (Task 12).
 public struct TransferProgress: Sendable, Equatable {
-    /// Lowercase hex file id.
+    /// Lowercase hex file id — for a server upload in flight, a local id of
+    /// its own until the server assigns one in its reply.
     public let fileId: String
     public let bytesTransferred: Int64
     public let totalBytes: Int64
@@ -61,6 +62,23 @@ public struct TransferProgress: Sendable, Equatable {
         self.fileId = fileId
         self.bytesTransferred = bytesTransferred
         self.totalBytes = totalBytes
+    }
+}
+
+public extension TransferProgress {
+    /// The bubble's fraction — bytes over total, clamped to 0...1 — or nil
+    /// while the total is unknown.
+    var fraction: Double? {
+        guard totalBytes > 0 else { return nil }
+        return min(max(Double(bytesTransferred) / Double(totalBytes), 0), 1)
+    }
+
+    /// `fraction`, never below `previous` — a value already shown — and held
+    /// at it while the total is unknown.
+    func fraction(after previous: Double?) -> Double? {
+        guard let fraction else { return previous }
+        guard let previous else { return fraction }
+        return max(previous, fraction)
     }
 }
 
@@ -109,6 +127,9 @@ public enum FileSendRoute: Sendable, Equatable {
     case server
 }
 
+/// Receives a transfer's progress values as its bytes move.
+public typealias TransferProgressReport = @Sendable (TransferProgress) -> Void
+
 /// The conversation's send seam — the real implementation is the
 /// TransferCoordinator.
 public protocol FileSending: Sendable {
@@ -117,6 +138,32 @@ public protocol FileSending: Sendable {
     func send(fileURL: URL, to peer: String) async throws -> FileSendRoute
     /// The server fallback for a data-channel send that failed (spec 4.2).
     func sendViaServer(fileURL: URL, to peer: String) async throws
+    /// As `send(fileURL:to:)`, reporting a server upload's bytes to
+    /// `progress` as they move. A data-channel send reports nothing here —
+    /// its progress rides the transfer events.
+    func send(
+        fileURL: URL,
+        to peer: String,
+        progress: @escaping TransferProgressReport
+    ) async throws -> FileSendRoute
+    /// As `sendViaServer(fileURL:to:)`, reporting the upload's bytes to `progress`.
+    func sendViaServer(fileURL: URL, to peer: String, progress: @escaping TransferProgressReport) async throws
+}
+
+public extension FileSending {
+    /// The plain send: a sender that implements only the plain methods
+    /// reports nothing.
+    func send(
+        fileURL: URL,
+        to peer: String,
+        progress _: @escaping TransferProgressReport
+    ) async throws -> FileSendRoute {
+        try await send(fileURL: fileURL, to: peer)
+    }
+
+    func sendViaServer(fileURL: URL, to peer: String, progress _: @escaping TransferProgressReport) async throws {
+        try await sendViaServer(fileURL: fileURL, to: peer)
+    }
 }
 
 /// The send seam for file.* envelopes — the real implementation forwards to

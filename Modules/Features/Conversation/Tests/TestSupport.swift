@@ -148,7 +148,9 @@ final class EventSource<Event: Sendable>: @unchecked Sendable {
 }
 
 /// The conversation's file-send seam: records every send and answers with
-/// the route (or the error) the test picked.
+/// the route (or the error) the test picked. The progress-capable sends
+/// report `uploadProgress` first and, while `parksUploads`, hold their
+/// answer until `releaseUploads()` so a test can watch the bubble move.
 final class FileSendingFake: FileSending, @unchecked Sendable {
     private let lock = NSLock()
     private var recordedSends: [(url: URL, peer: String)] = []
@@ -156,6 +158,9 @@ final class FileSendingFake: FileSending, @unchecked Sendable {
     /// What each send read from the staged file at send time (the view
     /// model may discard the copy right after).
     private var recordedBytes: [Data] = []
+    /// The reporter of the progress-capable send in flight.
+    private var uploadReporter: TransferProgressReport?
+    private let uploadGate = AsyncStream<Void>.makeStream()
 
     /// What `send` answers while `error` is nil.
     var route: FileSendRoute = .server
@@ -163,6 +168,10 @@ final class FileSendingFake: FileSending, @unchecked Sendable {
     var error: Error?
     /// Thrown by `sendViaServer` when set.
     var serverError: Error?
+    /// Reported by the progress-capable sends before they answer.
+    var uploadProgress: [TransferProgress] = []
+    /// While true, the progress-capable sends park until `releaseUploads()`.
+    var parksUploads = false
 
     func send(fileURL: URL, to peer: String) async throws -> FileSendRoute {
         let bytes = (try? Data(contentsOf: fileURL)) ?? Data()
@@ -187,6 +196,47 @@ final class FileSendingFake: FileSending, @unchecked Sendable {
         }
     }
 
+    func send(
+        fileURL: URL,
+        to peer: String,
+        progress: @escaping TransferProgressReport
+    ) async throws -> FileSendRoute {
+        await holdUploads(progress)
+        return try await send(fileURL: fileURL, to: peer)
+    }
+
+    func sendViaServer(
+        fileURL: URL,
+        to peer: String,
+        progress: @escaping TransferProgressReport
+    ) async throws {
+        await holdUploads(progress)
+        try await sendViaServer(fileURL: fileURL, to: peer)
+    }
+
+    /// Hands one more report to the send in flight ("the bytes moved").
+    func reportUpload(_ progress: TransferProgress) {
+        lock.withLock { uploadReporter }?(progress)
+    }
+
+    /// Lets a parked send answer.
+    func releaseUploads() {
+        uploadGate.continuation.yield(())
+    }
+
+    private func holdUploads(_ progress: @escaping TransferProgressReport) async {
+        lock.withLock { uploadReporter = progress }
+        for report in uploadProgress {
+            progress(report)
+        }
+        if parksUploads {
+            for await _ in uploadGate.stream {
+                break
+            }
+        }
+        lock.withLock { uploadReporter = nil }
+    }
+
     var sends: [(url: URL, peer: String)] {
         lock.withLock { recordedSends }
     }
@@ -203,16 +253,21 @@ final class FileSendingFake: FileSending, @unchecked Sendable {
 
 /// The conversation's file-receive seam: answers with the local copies the
 /// test registered, records downloads, and can park them until released.
+/// The progress-capable download reports `downloadProgress` first.
 final class FileReceivingFake: FileReceiving, @unchecked Sendable {
     private let lock = NSLock()
     private var copies: [String: URL] = [:]
     private var recorded: [FileMeta] = []
     private let gate = AsyncStream<Void>.makeStream()
+    /// The reporter of the progress-capable download in flight.
+    private var downloadReporter: TransferProgressReport?
 
     /// Thrown by `download` when set.
     var error: Error?
     /// While true, every download parks until `releaseDownloads()`.
     var parksDownloads = false
+    /// Reported by the progress-capable download before it parks and answers.
+    var downloadProgress: [TransferProgress] = []
 
     /// Registers the copy this "device" already has for `sha256`.
     func hasCopy(_ url: URL, sha256: String) {
@@ -234,6 +289,20 @@ final class FileReceivingFake: FileReceiving, @unchecked Sendable {
             throw error
         }
         return URL(fileURLWithPath: "/tmp/fetched-\(file.fileId)")
+    }
+
+    func download(_ file: FileMeta, progress: @escaping TransferProgressReport) async throws -> URL {
+        lock.withLock { downloadReporter = progress }
+        defer { lock.withLock { downloadReporter = nil } }
+        for report in downloadProgress {
+            progress(report)
+        }
+        return try await download(file)
+    }
+
+    /// Hands one more report to the download in flight ("the bytes arrived").
+    func reportDownload(_ progress: TransferProgress) {
+        lock.withLock { downloadReporter }?(progress)
     }
 
     /// Lets every parked download finish.

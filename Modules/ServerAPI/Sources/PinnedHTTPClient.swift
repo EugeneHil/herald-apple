@@ -4,16 +4,36 @@
 // delegate (fail closed, never trust-on-first-use, spec 4.3). Logging goes
 // through an injectable seam and emits method, URL and status only — never
 // headers or bodies (Review Focus 5: Authorization and token values are
-// never logged).
+// never logged). The progress-capable exchange is an additive path on the
+// same session: a plain data task whose byte counters are observed while
+// the body moves, so the pinner stays the session's delegate.
 
 import Foundation
 import os
 import Signaling
 
+/// Reports the bytes of one exchange while its body moves: `transferred` is
+/// the cumulative count — sent for a request with a body, received otherwise
+/// — and `total` the count expected, not positive while it is unknown.
+public typealias HTTPProgress = @Sendable (_ transferred: Int64, _ total: Int64) -> Void
+
 /// The transport seam every API client speaks over; tests inject fakes,
 /// production uses `PinnedHTTPClient`.
 public protocol HTTPTransport: Sendable {
     func data(for request: URLRequest) async throws -> (Data, URLResponse)
+    /// The same exchange, reporting the body's bytes as they move.
+    func data(for request: URLRequest, progress: @escaping HTTPProgress) async throws -> (Data, URLResponse)
+}
+
+public extension HTTPTransport {
+    /// The plain exchange: a transport that implements only `data(for:)`
+    /// reports no progress.
+    func data(
+        for request: URLRequest,
+        progress _: @escaping HTTPProgress
+    ) async throws -> (Data, URLResponse) {
+        try await data(for: request)
+    }
 }
 
 /// Typed errors for the authenticated clients (users search, TURN).
@@ -82,13 +102,31 @@ public final class PinnedHTTPClient: HTTPTransport, @unchecked Sendable {
         session.invalidateAndCancel()
     }
 
+    public func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try await logged(request) { try await session.data(for: request) }
+    }
+
+    /// The progress-capable path: the same kind of task on the same session,
+    /// so every trust decision (the SPKI pin, fail closed) is the plain path's.
+    public func data(
+        for request: URLRequest,
+        progress: @escaping HTTPProgress
+    ) async throws -> (Data, URLResponse) {
+        try await logged(request) {
+            try await ByteProgressExchange().data(for: request, on: session, progress: progress)
+        }
+    }
+
     /// Method, URL and status only — never headers, never bodies, so the
     /// Authorization value and the token cannot appear in any log line.
-    public func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    private func logged(
+        _ request: URLRequest,
+        _ exchange: () async throws -> (Data, URLResponse)
+    ) async throws -> (Data, URLResponse) {
         let method = request.httpMethod ?? "GET"
         let url = request.url?.absoluteString ?? "(no url)"
         do {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await exchange()
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             logger.info("\(method) \(url) -> \(status)")
             return (data, response)

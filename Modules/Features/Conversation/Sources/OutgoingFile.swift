@@ -2,12 +2,13 @@
 // from the pick until its message lands in the history — or the entry is
 // dismissed. The view maps it onto a file bubble with a status line.
 
+import FileTransfer
 import Foundation
 
 public struct OutgoingFile: Equatable, Identifiable {
     public enum State: Equatable {
-        /// On its way; `progress` is nil while the transport reports none
-        /// (a server upload).
+        /// On its way; `progress` is nil until the transport reports a
+        /// fraction.
         case sending(progress: Double?)
         case failed
     }
@@ -45,5 +46,15 @@ public struct OutgoingFile: Equatable, Identifiable {
     /// (spec 4.2).
     public var canSendViaServer: Bool {
         state == .failed && isPeerToPeer
+    }
+}
+
+extension OutgoingFile {
+    /// Moves the in-flight fraction forward — clamped, never backward. An
+    /// entry that is no longer sending (it failed) is left alone: a report
+    /// landing late never revives it.
+    mutating func advance(to progress: TransferProgress) {
+        guard case .sending = state else { return }
+        state = .sending(progress: progress.fraction(after: self.progress))
     }
 }

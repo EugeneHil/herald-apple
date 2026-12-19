@@ -3,6 +3,7 @@
 // only — this device's copy was kept when the transfer completed; a server
 // file is fetched (digest-verified) on first open.
 
+import FileTransfer
 import Foundation
 import Messaging
 
@@ -13,6 +14,17 @@ public protocol FileReceiving: Sendable {
     func localCopy(of file: FileMeta) -> URL?
     /// Fetches a server-stored file and returns its local copy.
     func download(_ file: FileMeta) async throws -> URL
+    /// As `download(_:)`, reporting the received bytes to `progress` as they
+    /// arrive — the same progress the data-channel path streams.
+    func download(_ file: FileMeta, progress: @escaping TransferProgressReport) async throws -> URL
+}
+
+public extension FileReceiving {
+    /// The plain download: a receiver that implements only `download(_:)`
+    /// reports nothing.
+    func download(_ file: FileMeta, progress _: @escaping TransferProgressReport) async throws -> URL {
+        try await download(file)
+    }
 }
 
 /// Why opening a file failed, for the bubble it belongs to.

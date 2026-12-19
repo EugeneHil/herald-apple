@@ -139,7 +139,7 @@ public struct ConversationView: View {
     private func outgoingStatus(_ file: OutgoingFile) -> some View {
         switch file.state {
         case let .sending(progress):
-            // A server upload reports no fraction.
+            // The transport reported no fraction yet.
             if progress == nil {
                 statusText("Sending…")
             }
