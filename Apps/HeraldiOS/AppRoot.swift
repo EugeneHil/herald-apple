@@ -49,7 +49,12 @@ final class RootState {
     private(set) var conversationViewModel: ConversationViewModel?
 
     private let inviteBox = InvitePinBox()
-    private let defaults: any DefaultsWriting = UserDefaultsWriter()
+    /// The session's defaults: the user's real ones, or a process-private
+    /// store under a test host (the smoke session must never reach the
+    /// user's defaults — see LaunchDefaults).
+    let defaults: any DefaultsWriting = LaunchDefaults.store(
+        isRunningUnderTestHost: RootState.isRunningUnderTestHost
+    )
 
     private var configStore: SessionConfigStore {
         SessionConfigStore(defaults: defaults)
