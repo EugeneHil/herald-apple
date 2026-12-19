@@ -263,7 +263,13 @@ extension SessionGraph {
             stateStream: { callStateFanout.subscribe() },
             statsStream: { coordinatorStatsFanout.subscribe() }
         )
-        let messagingFanout = await EventMultiplexer(services.messaging.events)
+        // The connection state is state, not news: a view model that starts
+        // after a disconnect (a conversation opened while offline, the chats
+        // screen resumed after one) begins from the current state.
+        let messagingFanout = await EventMultiplexer(
+            services.messaging.events,
+            replayLatestWhere: Self.isConnectionState
+        )
         let missedFanout = EventMultiplexer(fanoutMap(assembly.missedRecorder.calls) { notice in
             MissedCallEvent(peer: notice.peer, ts: notice.ts)
         })
@@ -290,5 +296,14 @@ extension SessionGraph {
             messagingFanout: messagingFanout,
             transferFanout: transferFanout
         )
+    }
+
+    /// The messaging event that carries state rather than news: the
+    /// connection lifecycle behind the offline banners (spec 4.7).
+    private nonisolated static func isConnectionState(_ event: MessagingEvent) -> Bool {
+        if case .connectionChanged = event {
+            return true
+        }
+        return false
     }
 }

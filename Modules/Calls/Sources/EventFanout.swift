@@ -16,12 +16,28 @@ import Synchronization
 /// branch, so a slow consumer never drops). A branch's stream terminates
 /// with the source; cancelling a branch's iteration only detaches that
 /// branch — the remaining branches keep flowing.
+///
+/// `replayLatestWhere` marks the source's state elements — the ones that
+/// replace each other, such as a connection flag. The newest of them is
+/// replayed to every branch that subscribes after it passed, so a late
+/// subscriber starts from the current state instead of waiting for the
+/// next change.
 public final class EventMultiplexer<Event: Sendable>: @unchecked Sendable {
     /// One subscribed branch: an opaque id (the continuation itself is not
     /// Equatable on our deployment targets) plus its yield surface.
     private struct Branch: Sendable {
         let id: UUID
         let continuation: AsyncStream<Event>.Continuation
+    }
+
+    /// What the pump and the subscribers share. One lock covers all three:
+    /// the state the pump stores and the branch list it copies right after
+    /// cannot leave a gap for a branch subscribing in between.
+    private struct PumpState: Sendable {
+        var branches: [Branch] = []
+        /// The newest state element the source produced so far.
+        var latestState: Event?
+        var finished = false
     }
 
     /// The pump's captured state. A box keeps the Task closure off `self`:
@@ -31,11 +47,12 @@ public final class EventMultiplexer<Event: Sendable>: @unchecked Sendable {
     /// the pump start eagerly in init.
     private final class PumpBox: @unchecked Sendable {
         let source: AsyncStream<Event>
-        let branches = Mutex<[Branch]>([])
-        let finished = Mutex(false)
+        let isState: (@Sendable (Event) -> Bool)?
+        let state = Mutex<PumpState>(PumpState())
 
-        init(source: AsyncStream<Event>) {
+        init(source: AsyncStream<Event>, isState: (@Sendable (Event) -> Bool)?) {
             self.source = source
+            self.isState = isState
         }
     }
 
@@ -45,17 +62,29 @@ public final class EventMultiplexer<Event: Sendable>: @unchecked Sendable {
     /// Starts the fan-out pump (it copies every source element into every
     /// branch) immediately — a subscribed branch starts receiving as soon
     /// as its consumer iterates, with no ordering constraint on subscribe.
-    public init(_ source: AsyncStream<Event>) {
-        let box = PumpBox(source: source)
+    public init(
+        _ source: AsyncStream<Event>,
+        replayLatestWhere isState: (@Sendable (Event) -> Bool)? = nil
+    ) {
+        let box = PumpBox(source: source, isState: isState)
         self.box = box
         pump = Task {
             for await element in box.source {
-                for branch in box.branches.withLock({ $0 }) {
+                let branches = box.state.withLock { state in
+                    if box.isState?(element) == true {
+                        state.latestState = element
+                    }
+                    return state.branches
+                }
+                for branch in branches {
                     branch.continuation.yield(element)
                 }
             }
-            box.finished.withLock { $0 = true }
-            for branch in box.branches.withLock({ $0 }) {
+            let branches = box.state.withLock { state -> [Branch] in
+                state.finished = true
+                return state.branches
+            }
+            for branch in branches {
                 branch.continuation.finish()
             }
         }
@@ -69,13 +98,21 @@ public final class EventMultiplexer<Event: Sendable>: @unchecked Sendable {
     /// immediately-finished stream.
     public func subscribe() -> AsyncStream<Event> {
         let (stream, continuation) = AsyncStream<Event>.makeStream(bufferingPolicy: .unbounded)
-        let isFinished = box.finished.withLock { $0 }
+        let branch = Branch(id: UUID(), continuation: continuation)
+        let isFinished = box.state.withLock { state -> Bool in
+            if state.finished {
+                return true
+            }
+            if let latest = state.latestState {
+                continuation.yield(latest)
+            }
+            state.branches.append(branch)
+            return false
+        }
         if isFinished {
             continuation.finish()
             return stream
         }
-        let branch = Branch(id: UUID(), continuation: continuation)
-        box.branches.withLock { $0.append(branch) }
         continuation.onTermination = { [weak self] _ in
             self?.detach(branch.id)
         }
@@ -83,8 +120,8 @@ public final class EventMultiplexer<Event: Sendable>: @unchecked Sendable {
     }
 
     private func detach(_ id: UUID) {
-        box.branches.withLock { list in
-            list.removeAll(where: { $0.id == id })
+        box.state.withLock { state in
+            state.branches.removeAll(where: { $0.id == id })
         }
     }
 }
