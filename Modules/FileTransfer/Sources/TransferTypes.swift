@@ -100,6 +100,25 @@ public enum TransferEvent: Sendable {
     case cancelled(callId: String, fileId: String)
 }
 
+/// How one conversation send left the device (see `FileSending.send`).
+public enum FileSendRoute: Sendable, Equatable {
+    /// Offered over the call's data channel; progress and the outcome
+    /// arrive as transfer events for `fileId`.
+    case peerToPeer(callId: String, fileId: String)
+    /// Uploaded to the server and recorded as a message.
+    case server
+}
+
+/// The conversation's send seam — the real implementation is the
+/// TransferCoordinator.
+public protocol FileSending: Sendable {
+    /// Sends one file to `peer`: over the call's data channel while a call
+    /// with `peer` has one open (spec 4.2), via the server otherwise.
+    func send(fileURL: URL, to peer: String) async throws -> FileSendRoute
+    /// The server fallback for a data-channel send that failed (spec 4.2).
+    func sendViaServer(fileURL: URL, to peer: String) async throws
+}
+
 /// The send seam for file.* envelopes — the real implementation forwards to
 /// SignalingClient; tests record.
 public protocol TransferSignaling: Sendable {

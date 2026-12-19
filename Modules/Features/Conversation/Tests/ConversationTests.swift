@@ -233,3 +233,159 @@ final class ConversationTests: XCTestCase {
         context.viewModel.stop()
     }
 }
+
+/// The conversation's file sends (spec 4.7, e2e item 7): a picked file is
+/// staged and sent to the peer, a data-channel send tracks progress until
+/// its message lands, and a failed one can go via the server instead.
+@MainActor
+final class ConversationFileSendTests: XCTestCase {
+    private let alice = "alice"
+    private let bob = "bob"
+    private let contents = Data("hello file".utf8)
+
+    private func makePickedFile(name: String = "notes.txt") throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("picked-\(UUID().uuidString)")
+            .appendingPathComponent(name)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try contents.write(to: url)
+        return url
+    }
+
+    private func removePickedFile(_ url: URL) {
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+    }
+
+    func test_picked_file_is_staged_and_sent_to_the_peer() async throws {
+        let picked = try makePickedFile()
+        defer { removePickedFile(picked) }
+        let context = try Scenario.context(store: Fixtures.inMemoryStore(), localUser: alice, peer: bob)
+
+        await context.viewModel.sendFile(at: picked)
+
+        let send = try XCTUnwrap(context.files.sends.first, "the pick is handed to the file-send seam")
+        XCTAssertEqual(send.peer, bob)
+        XCTAssertEqual(send.url.lastPathComponent, "notes.txt", "the staged copy keeps the file's name")
+        XCTAssertNotEqual(send.url, picked, "the pick itself is never handed to the transfer")
+        XCTAssertEqual(context.files.sentBytes.first, contents, "the staged copy carries the bytes")
+        XCTAssertTrue(
+            context.viewModel.outgoing.isEmpty,
+            "a server upload is done once it returns; its message lands in the history"
+        )
+    }
+
+    func test_data_channel_send_tracks_progress_until_its_message_lands() async throws {
+        let picked = try makePickedFile()
+        defer { removePickedFile(picked) }
+        let context = try Scenario.context(store: Fixtures.inMemoryStore(), localUser: alice, peer: bob)
+        context.files.route = .peerToPeer(callId: "call-1", fileId: "ff01")
+        context.viewModel.start()
+
+        await context.viewModel.sendFile(at: picked)
+
+        let entry = try XCTUnwrap(context.viewModel.outgoing.first)
+        XCTAssertEqual(entry.state, .sending(progress: nil), "nothing is known about the progress yet")
+        XCTAssertTrue(entry.isPeerToPeer, "the bubble says peer-to-peer")
+
+        context.transfers.yield(
+            .progress(TransferProgress(fileId: "ff01", bytesTransferred: 3, totalBytes: 12))
+        )
+        let progressed = await waitFor(context.viewModel.outgoing.first?.state == .sending(progress: 0.25))
+        XCTAssertTrue(progressed, "the bubble follows the transfer")
+
+        context.transfers.yield(.completed(CompletedTransfer(
+            callId: "call-1",
+            fileId: "ff01",
+            name: "notes.txt",
+            size: 12,
+            sha256: String(repeating: "ab", count: 32),
+            transport: .p2p
+        )))
+        let cleared = await waitFor(context.viewModel.outgoing.isEmpty)
+        XCTAssertTrue(cleared, "the recorded message replaces the pending bubble")
+        context.viewModel.stop()
+    }
+
+    func test_cancelled_data_channel_send_disappears() async throws {
+        let picked = try makePickedFile()
+        defer { removePickedFile(picked) }
+        let context = try Scenario.context(store: Fixtures.inMemoryStore(), localUser: alice, peer: bob)
+        context.files.route = .peerToPeer(callId: "call-1", fileId: "ff01")
+        context.viewModel.start()
+        await context.viewModel.sendFile(at: picked)
+        XCTAssertEqual(context.viewModel.outgoing.count, 1, "the send is pending before the cancel")
+
+        context.transfers.yield(.cancelled(callId: "call-1", fileId: "ff01"))
+
+        let cleared = await waitFor(context.viewModel.outgoing.isEmpty)
+        XCTAssertTrue(cleared, "a cancelled send leaves nothing to show")
+        context.viewModel.stop()
+    }
+
+    func test_failed_data_channel_send_goes_via_the_server_on_request() async throws {
+        let picked = try makePickedFile()
+        defer { removePickedFile(picked) }
+        let context = try Scenario.context(store: Fixtures.inMemoryStore(), localUser: alice, peer: bob)
+        context.files.route = .peerToPeer(callId: "call-1", fileId: "ff01")
+        context.viewModel.start()
+        await context.viewModel.sendFile(at: picked)
+        let id = try XCTUnwrap(context.viewModel.outgoing.first?.id)
+
+        context.transfers.yield(.failed(callId: "call-1", fileId: "ff01", reason: .channelClosed))
+        let failed = await waitFor(context.viewModel.outgoing.first?.state == .failed)
+        XCTAssertTrue(failed, "the bubble shows the failure")
+
+        await context.viewModel.resendViaServer(id: id)
+
+        let resend = try XCTUnwrap(context.files.serverSends.first, "the resend goes through the server seam")
+        XCTAssertEqual(resend.peer, bob)
+        XCTAssertEqual(resend.url.lastPathComponent, "notes.txt", "the same staged file goes up")
+        XCTAssertTrue(
+            context.viewModel.outgoing.isEmpty,
+            "the server upload is done once it returns; its message lands in the history"
+        )
+        context.viewModel.stop()
+    }
+
+    func test_failed_server_upload_is_shown_without_a_server_resend() async throws {
+        let picked = try makePickedFile()
+        defer { removePickedFile(picked) }
+        let context = try Scenario.context(store: Fixtures.inMemoryStore(), localUser: alice, peer: bob)
+        context.files.error = TransferError.tooLarge(bytes: 200_000_000, cap: 100_000_000)
+
+        await context.viewModel.sendFile(at: picked)
+
+        let entry = try XCTUnwrap(context.viewModel.outgoing.first, "the failure stays visible")
+        XCTAssertEqual(entry.state, .failed)
+        XCTAssertFalse(entry.canSendViaServer, "the server was the route that failed")
+    }
+
+    func test_dismissed_failure_is_forgotten() async throws {
+        let picked = try makePickedFile()
+        defer { removePickedFile(picked) }
+        let context = try Scenario.context(store: Fixtures.inMemoryStore(), localUser: alice, peer: bob)
+        context.files.error = TransferError.tooLarge(bytes: 200_000_000, cap: 100_000_000)
+        await context.viewModel.sendFile(at: picked)
+        let id = try XCTUnwrap(context.viewModel.outgoing.first?.id)
+
+        context.viewModel.dismissOutgoing(id: id)
+
+        XCTAssertTrue(context.viewModel.outgoing.isEmpty, "the dismissed entry is gone")
+    }
+
+    func test_unreadable_pick_shows_a_failed_entry_and_sends_nothing() async throws {
+        let missing = FileManager.default.temporaryDirectory
+            .appendingPathComponent("missing-\(UUID().uuidString)")
+            .appendingPathComponent("ghost.txt")
+        let context = try Scenario.context(store: Fixtures.inMemoryStore())
+
+        await context.viewModel.sendFile(at: missing)
+
+        let entry = try XCTUnwrap(context.viewModel.outgoing.first)
+        XCTAssertEqual(entry.name, "ghost.txt")
+        XCTAssertEqual(entry.state, .failed)
+        XCTAssertTrue(context.files.sends.isEmpty, "nothing is sent for a file that could not be read")
+    }
+}
