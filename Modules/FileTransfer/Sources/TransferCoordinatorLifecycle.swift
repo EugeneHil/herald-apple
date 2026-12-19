@@ -83,6 +83,11 @@ extension TransferCoordinator {
         }
         incoming.removeValue(forKey: fileIdHex)
         let manifest = entry.receiver.manifest
+        // Keep the verified bytes: this device and the peer's are the only
+        // places they exist, and the bubble opens them from here.
+        if let bytes = await entry.receiver.takeCompletedFile() {
+            receivedFiles.save(bytes, name: manifest.name, sha256: manifest.sha256Hex)
+        }
         let completed = CompletedTransfer(
             callId: entry.callId,
             fileId: fileIdHex,

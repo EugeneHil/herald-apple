@@ -201,6 +201,51 @@ final class FileSendingFake: FileSending, @unchecked Sendable {
     }
 }
 
+/// The conversation's file-receive seam: answers with the local copies the
+/// test registered, records downloads, and can park them until released.
+final class FileReceivingFake: FileReceiving, @unchecked Sendable {
+    private let lock = NSLock()
+    private var copies: [String: URL] = [:]
+    private var recorded: [FileMeta] = []
+    private let gate = AsyncStream<Void>.makeStream()
+
+    /// Thrown by `download` when set.
+    var error: Error?
+    /// While true, every download parks until `releaseDownloads()`.
+    var parksDownloads = false
+
+    /// Registers the copy this "device" already has for `sha256`.
+    func hasCopy(_ url: URL, sha256: String) {
+        lock.withLock { copies[sha256] = url }
+    }
+
+    func localCopy(of file: FileMeta) -> URL? {
+        lock.withLock { copies[file.sha256] }
+    }
+
+    func download(_ file: FileMeta) async throws -> URL {
+        lock.withLock { recorded.append(file) }
+        if parksDownloads {
+            for await _ in gate.stream {
+                break
+            }
+        }
+        if let error {
+            throw error
+        }
+        return URL(fileURLWithPath: "/tmp/fetched-\(file.fileId)")
+    }
+
+    /// Lets every parked download finish.
+    func releaseDownloads() {
+        gate.continuation.yield(())
+    }
+
+    var downloads: [FileMeta] {
+        lock.withLock { recorded }
+    }
+}
+
 struct Context {
     let viewModel: ConversationViewModel
     let outbox: Outbox
@@ -208,6 +253,7 @@ struct Context {
     let events: EventSource<MessagingEvent>
     let transfers: EventSource<TransferEvent>
     let files: FileSendingFake
+    let receiving: FileReceivingFake
 }
 
 enum Scenario {
@@ -221,6 +267,7 @@ enum Scenario {
         let events = EventSource<MessagingEvent>()
         let transfers = EventSource<TransferEvent>()
         let files = FileSendingFake()
+        let receiving = FileReceivingFake()
         let viewModel = ConversationViewModel(
             localUser: localUser,
             peer: peer,
@@ -228,7 +275,8 @@ enum Scenario {
             messaging: messaging,
             events: events.subscribe,
             transfers: transfers.subscribe,
-            sender: files
+            sender: files,
+            receiving: receiving
         )
         return Context(
             viewModel: viewModel,
@@ -236,7 +284,8 @@ enum Scenario {
             signaling: signaling,
             events: events,
             transfers: transfers,
-            files: files
+            files: files,
+            receiving: receiving
         )
     }
 }

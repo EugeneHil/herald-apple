@@ -46,6 +46,8 @@ public actor TransferCoordinator {
     private let signaling: any TransferSignaling
     let recorder: any CompletedTransferRecording
     private let server: ServerFileTransfer
+    /// Internal: the incoming lifecycle keeps a completed file's bytes here.
+    let receivedFiles: any ReceivedFileStoring
     let nowMs: @Sendable () -> Int64
     private let makeFileId: @Sendable () -> Data
     let eventsContinuation: AsyncStream<TransferEvent>.Continuation
@@ -69,6 +71,7 @@ public actor TransferCoordinator {
         signaling: any TransferSignaling,
         recorder: any CompletedTransferRecording,
         server: ServerFileTransfer,
+        receivedFiles: any ReceivedFileStoring = DisabledReceivedFileStore(),
         nowMs: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
         makeFileId: @escaping @Sendable () -> Data = TransferCoordinator.randomFileId
     ) {
@@ -78,6 +81,7 @@ public actor TransferCoordinator {
         self.signaling = signaling
         self.recorder = recorder
         self.server = server
+        self.receivedFiles = receivedFiles
         self.nowMs = nowMs
         self.makeFileId = makeFileId
     }

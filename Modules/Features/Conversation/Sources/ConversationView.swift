@@ -7,6 +7,7 @@
 
 import DesignSystem
 import FileTransfer
+import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -72,6 +73,8 @@ public struct ConversationView: View {
             .onDisappear {
                 viewModel.stop()
             }
+            // A tapped file previews through Quick Look.
+            .quickLookPreview($viewModel.previewURL)
         }
     }
 
@@ -170,12 +173,26 @@ public struct ConversationView: View {
     private func rowView(_ row: ConversationRow) -> some View {
         VStack(alignment: row.outgoing ? .trailing : .leading, spacing: LKTokens.Spacing.s4) {
             if let file = row.file {
-                FileBubble(
-                    fileName: file.name,
-                    sizeText: ByteCountFormatter().string(fromByteCount: file.size),
-                    progress: viewModel.progress(for: file.fileId),
-                    transport: FileBubble.Transport(transport: file.transport)
-                )
+                // A tap opens the file: the copy this device has, or a
+                // server download first.
+                Button {
+                    Task { await viewModel.open(file) }
+                } label: {
+                    FileBubble(
+                        fileName: file.name,
+                        sizeText: ByteCountFormatter().string(fromByteCount: file.size),
+                        progress: viewModel.progress(for: file.fileId),
+                        transport: FileBubble.Transport(transport: file.transport)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open \(file.name)")
+                if viewModel.fetching.contains(file.fileId) {
+                    statusText("Fetching…")
+                }
+                if let failure = viewModel.fileFailure, failure.fileId == file.fileId {
+                    statusText(failure.message)
+                }
             } else {
                 MessageBubble(
                     text: row.text ?? "",
