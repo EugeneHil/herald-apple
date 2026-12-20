@@ -109,7 +109,7 @@ Multi‑module, every module is a framework with its own test target, built for 
 | Module | Responsibility |
 |---|---|
 | `HeraldCore` | prebuilt static library from the `herald-core` submodule (CMake pre‑build step or xcframework **[builder]**) |
-| `CoreBridge` | Objective‑C++; the only place where Swift meets C++. Exposes `LKEnvelope`, `LKCallStateMachine`, `LKFileChunker` as Objective‑C types |
+| `CoreBridge` | Objective‑C++; the only place where Swift meets C++. Exposes `HRLEnvelope`, `HRLCallStateMachine`, `HRLFileChunker` as Objective‑C types |
 | `Signaling` | WebSocket client over `URLSessionWebSocketTask`, SPKI pinning, auth, heartbeat, reconnect with jittered exponential backoff, `AsyncStream` of decoded envelopes |
 | `Messaging` | conversations and messages repository, local store (GRDB/SQLite **[proposed]**), outbox with retry, sync after reconnect, receipts |
 | `CallEngine` | wraps WebRTC: peer connection factory, camera capture, audio/video tracks, data channel, codec and bitrate settings; exposes protocol `CallMediaEngine` so everything above it is testable without WebRTC |
@@ -166,7 +166,7 @@ Mockup A "Native Calm" (Apple‑native greys, iOS blue accent, glass controls), 
 ### 4.8 Design system [owner]
 - Single source of truth: `herald-core/design-tokens/tokens.json` — semantic colors (light/dark), typography, spacing, radii, control sizes.
 - Generator `generate.py` (Python 3, stdlib only) → `Tokens.swift` in `DesignSystem`; the generated file is committed and CI checks it is up to date.
-- SwiftUI components with `#Preview` in light and dark mode: `Avatar`, `ChatRow`, `MessageBubble`, `FileBubble`, `ReceiptLabel`, `CallControlsTray`, `CallControlButton`, `StatsOverlay`, `Banner`, `LKButton`.
+- SwiftUI components with `#Preview` in light and dark mode: `Avatar`, `ChatRow`, `MessageBubble`, `FileBubble`, `ReceiptLabel`, `CallControlsTray`, `CallControlButton`, `StatsOverlay`, `Banner`, `HRLButton`.
 
 ## 5. Repositories & branching [owner]
 - `herald-core` — CI: macOS + Windows. `herald-apple` — CI: macOS (iOS Simulator + macOS tests). `herald-server` — CI: Windows + macOS.

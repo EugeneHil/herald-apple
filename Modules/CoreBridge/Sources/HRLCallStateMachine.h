@@ -11,78 +11,78 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Lifecycle states of one call. Ended is terminal: start a fresh machine in
 /// Idle for the next call instead of reviving an ended one.
-typedef NS_ENUM(NSInteger, LKCallStateKind) {
-    LKCallStateKindIdle,
-    LKCallStateKindOutgoingRinging,
-    LKCallStateKindIncomingRinging,
-    LKCallStateKindConnecting,
-    LKCallStateKindActive,
-    LKCallStateKindReconnecting,
-    LKCallStateKindEnded,
+typedef NS_ENUM(NSInteger, HRLCallStateKind) {
+    HRLCallStateKindIdle,
+    HRLCallStateKindOutgoingRinging,
+    HRLCallStateKindIncomingRinging,
+    HRLCallStateKindConnecting,
+    HRLCallStateKindActive,
+    HRLCallStateKindReconnecting,
+    HRLCallStateKindEnded,
 };
 
 /// Why a call ended; meaningful only while kind is ended.
-typedef NS_ENUM(NSInteger, LKEndReason) {
-    LKEndReasonNormal,
-    LKEndReasonBusy,
-    LKEndReasonRejected,
-    LKEndReasonCancelled,
-    LKEndReasonMissed,
-    LKEndReasonTimeout,
-    LKEndReasonError,
+typedef NS_ENUM(NSInteger, HRLEndReason) {
+    HRLEndReasonNormal,
+    HRLEndReasonBusy,
+    HRLEndReasonRejected,
+    HRLEndReasonCancelled,
+    HRLEndReasonMissed,
+    HRLEndReasonTimeout,
+    HRLEndReasonError,
 };
 
 /// Snapshot of one call. endReason is meaningful only in the ended state;
 /// video records the media mode the call was set up with.
-@interface LKCallState : NSObject
-@property (nonatomic, readonly) LKCallStateKind kind;
+@interface HRLCallState : NSObject
+@property (nonatomic, readonly) HRLCallStateKind kind;
 @property (nonatomic, readonly, copy) NSString *callId;
 @property (nonatomic, readonly, copy) NSString *peer;
 @property (nonatomic, readonly) BOOL video;
-@property (nonatomic, readonly) LKEndReason endReason;
+@property (nonatomic, readonly) HRLEndReason endReason;
 
-- (instancetype)initWithKind:(LKCallStateKind)kind
+- (instancetype)initWithKind:(HRLCallStateKind)kind
                       callId:(NSString *)callId
                         peer:(NSString *)peer
                        video:(BOOL)video
-                   endReason:(LKEndReason)endReason NS_DESIGNATED_INITIALIZER;
+                   endReason:(HRLEndReason)endReason NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 
 /// The fresh machine's state: Idle with no call id, no peer, audio only.
-+ (LKCallState *)idle NS_SWIFT_NAME(idle());
++ (HRLCallState *)idle NS_SWIFT_NAME(idle());
 @end
 
 /// One input to the machine: a local user action, a remote signaling message,
 /// an ICE connection state change or a timer expiry.
-typedef NS_ENUM(NSInteger, LKCallEventKind) {
-    LKCallEventKindLocalInvite,
-    LKCallEventKindLocalAccept,
-    LKCallEventKindLocalReject,
-    LKCallEventKindLocalCancel,
-    LKCallEventKindLocalHangup,
-    LKCallEventKindRemoteInvite,
-    LKCallEventKindRemoteRinging,
-    LKCallEventKindRemoteAccept,
-    LKCallEventKindRemoteReject,
-    LKCallEventKindRemoteBusy,
-    LKCallEventKindRemoteCancel,
-    LKCallEventKindRemoteOffer,
-    LKCallEventKindRemoteAnswer,
-    LKCallEventKindRemoteIce,
-    LKCallEventKindRemoteIceRestart,
-    LKCallEventKindRemoteHangup,
-    LKCallEventKindIceConnected,
-    LKCallEventKindIceFailed,
-    LKCallEventKindNetworkChanged,
-    LKCallEventKindTimerRingExpired,
-    LKCallEventKindTimerConnectExpired,
-    LKCallEventKindTimerReconnectExpired,
+typedef NS_ENUM(NSInteger, HRLCallEventKind) {
+    HRLCallEventKindLocalInvite,
+    HRLCallEventKindLocalAccept,
+    HRLCallEventKindLocalReject,
+    HRLCallEventKindLocalCancel,
+    HRLCallEventKindLocalHangup,
+    HRLCallEventKindRemoteInvite,
+    HRLCallEventKindRemoteRinging,
+    HRLCallEventKindRemoteAccept,
+    HRLCallEventKindRemoteReject,
+    HRLCallEventKindRemoteBusy,
+    HRLCallEventKindRemoteCancel,
+    HRLCallEventKindRemoteOffer,
+    HRLCallEventKindRemoteAnswer,
+    HRLCallEventKindRemoteIce,
+    HRLCallEventKindRemoteIceRestart,
+    HRLCallEventKindRemoteHangup,
+    HRLCallEventKindIceConnected,
+    HRLCallEventKindIceFailed,
+    HRLCallEventKindNetworkChanged,
+    HRLCallEventKindTimerRingExpired,
+    HRLCallEventKindTimerConnectExpired,
+    HRLCallEventKindTimerReconnectExpired,
 };
 
-@interface LKCallEvent : NSObject
-@property (nonatomic, readonly) LKCallEventKind kind;
+@interface HRLCallEvent : NSObject
+@property (nonatomic, readonly) HRLCallEventKind kind;
 /// Call the event belongs to. An event whose callId is set and differs from
 /// the state's callId is ignored; glare (outgoingRinging + remoteInvite) is
 /// the single exception. An empty callId is foreign to every call.
@@ -91,7 +91,7 @@ typedef NS_ENUM(NSInteger, LKCallEventKind) {
 @property (nonatomic, readonly, copy) NSString *peer;
 @property (nonatomic, readonly) BOOL video;
 
-- (instancetype)initWithKind:(LKCallEventKind)kind
+- (instancetype)initWithKind:(HRLCallEventKind)kind
                       callId:(NSString *)callId
                         peer:(NSString *)peer
                        video:(BOOL)video NS_DESIGNATED_INITIALIZER;
@@ -102,25 +102,25 @@ typedef NS_ENUM(NSInteger, LKCallEventKind) {
 
 /// One output for the host to execute; the effects of a transition run in
 /// order. sendMessage carries the message-type constant in messageType
-/// (an LKTypes value); startTimer and cancelTimer carry which timer they
+/// (an HRLTypes value); startTimer and cancelTimer carry which timer they
 /// address in timeoutMs (a k*TimeoutMs constant); reportEnded carries its
 /// end reason in reason.
-typedef NS_ENUM(NSInteger, LKEffectKind) {
-    LKEffectKindSendMessage,
-    LKEffectKindStartRinging,
-    LKEffectKindStopRinging,
-    LKEffectKindStartTimer,
-    LKEffectKindCancelTimer,
-    LKEffectKindReportIncoming,
-    LKEffectKindReportEnded,
-    LKEffectKindStartIceRestart,
+typedef NS_ENUM(NSInteger, HRLEffectKind) {
+    HRLEffectKindSendMessage,
+    HRLEffectKindStartRinging,
+    HRLEffectKindStopRinging,
+    HRLEffectKindStartTimer,
+    HRLEffectKindCancelTimer,
+    HRLEffectKindReportIncoming,
+    HRLEffectKindReportEnded,
+    HRLEffectKindStartIceRestart,
 };
 
-@interface LKEffect : NSObject
-@property (nonatomic, readonly) LKEffectKind kind;
+@interface HRLEffect : NSObject
+@property (nonatomic, readonly) HRLEffectKind kind;
 @property (nonatomic, readonly, copy) NSString *messageType;
 @property (nonatomic, readonly) NSInteger timeoutMs;
-@property (nonatomic, readonly) LKEndReason reason;
+@property (nonatomic, readonly) HRLEndReason reason;
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
@@ -128,17 +128,17 @@ typedef NS_ENUM(NSInteger, LKEffectKind) {
 
 /// Value wrapper around herald::applyEvent: holds the current herald::CallState
 /// and produces the next state plus the effects the host must run.
-@interface LKCallStateMachine : NSObject
-- (instancetype)initWithState:(LKCallState *)state NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init(state:));
+@interface HRLCallStateMachine : NSObject
+- (instancetype)initWithState:(HRLCallState *)state NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init(state:));
 
 /// The current call state snapshot.
-@property (nonatomic, readonly, strong) LKCallState *state;
+@property (nonatomic, readonly, strong) HRLCallState *state;
 
 /// Applies `event` to the current state, stores the next state and returns
 /// the effects to execute. Events a state does not list are ignored (the
 /// state is returned unchanged with no effects), as are events that address a
 /// different call; glare resolution is the one exception.
-- (NSArray<LKEffect *> *)applyWithEvent:(LKCallEvent *)event NS_SWIFT_NAME(apply(event:));
+- (NSArray<HRLEffect *> *)applyWithEvent:(HRLCallEvent *)event NS_SWIFT_NAME(apply(event:));
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;

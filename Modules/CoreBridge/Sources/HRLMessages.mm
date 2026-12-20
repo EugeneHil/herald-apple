@@ -1,11 +1,11 @@
-// LKMessages implementation: Objective-C++ over the typed bodies in
+// HRLMessages implementation: Objective-C++ over the typed bodies in
 // include/herald/messages.hpp (submodule tag v0.1.0). Building uses the core's
 // toBody() (canonical JSON); reading uses the core's fromBody() with its
 // ValidationError paths surfaced through NSError userInfo. Total conversions
 // only: every C++ error path returns nil + an error value, and no C++
 // exception ever escapes this file.
 
-#import "LKMessages.h"
+#import "HRLMessages.h"
 
 #include <optional>
 #include <string>
@@ -13,9 +13,9 @@
 
 #include <herald/messages.hpp>
 
-NSString * const LKBodyErrorDomain = @"io.github.eugenehil.herald.CoreBridge.body";
-NSString * const LKBodyErrorPathKey = @"path";
-NSString * const LKBodyErrorMessageKey = @"message";
+NSString * const HRLBodyErrorDomain = @"io.github.eugenehil.herald.CoreBridge.body";
+NSString * const HRLBodyErrorPathKey = @"path";
+NSString * const HRLBodyErrorMessageKey = @"message";
 
 // --- string/JSON conversion helpers ---
 
@@ -61,12 +61,12 @@ static void FillError(NSError **error, const char *path, const char *message,
     return;
   }
   *error = [NSError
-      errorWithDomain:LKBodyErrorDomain
-                 code:LKBodyErrorInvalid
+      errorWithDomain:HRLBodyErrorDomain
+                 code:HRLBodyErrorInvalid
              userInfo:@{
                NSLocalizedDescriptionKey : description ?: @"invalid body",
-               LKBodyErrorPathKey : path != nullptr ? @(path) : @"",
-               LKBodyErrorMessageKey : message != nullptr ? @(message) : @"",
+               HRLBodyErrorPathKey : path != nullptr ? @(path) : @"",
+               HRLBodyErrorMessageKey : message != nullptr ? @(message) : @"",
              }];
 }
 
@@ -126,15 +126,15 @@ static std::optional<T> ValidateBody(NSString *bodyJSON, NSError **error) {
 
 // --- FileMeta / MessageRecord / FileManifest shared conversions ---
 
-static LKFileMeta *LKFileMetaFromCore(const herald::FileMeta &meta) {
-  return [[LKFileMeta alloc] initWithName:NSStringFromStdString(meta.name)
+static HRLFileMeta *HRLFileMetaFromCore(const herald::FileMeta &meta) {
+  return [[HRLFileMeta alloc] initWithName:NSStringFromStdString(meta.name)
                                      size:meta.size
                                    sha256:NSStringFromStdString(meta.sha256)
                                 transport:NSStringFromStdString(meta.transport)
                                    fileId:NSStringFromStdString(meta.fileId)];
 }
 
-static herald::FileMeta CoreFileMetaFromWrapper(LKFileMeta *meta) {
+static herald::FileMeta CoreFileMetaFromWrapper(HRLFileMeta *meta) {
   herald::FileMeta core;
   core.name = StdStringFromNSString(meta.name);
   core.size = meta.size;
@@ -144,22 +144,22 @@ static herald::FileMeta CoreFileMetaFromWrapper(LKFileMeta *meta) {
   return core;
 }
 
-static LKMessageRecord *LKMessageRecordFromCore(
+static HRLMessageRecord *HRLMessageRecordFromCore(
     const herald::MessageRecord &record) {
-  return [[LKMessageRecord alloc]
+  return [[HRLMessageRecord alloc]
       initWithIdentifier:NSStringFromStdString(record.id)
                     from:NSStringFromStdString(record.from)
                       to:NSStringFromStdString(record.to)
                     text:NSStringFromStdString(record.text)
                     file:record.file.has_value()
-                             ? LKFileMetaFromCore(*record.file)
+                             ? HRLFileMetaFromCore(*record.file)
                              : nil
                     seq:record.seq
                      ts:record.ts];
 }
 
 static herald::MessageRecord CoreMessageRecordFromWrapper(
-    LKMessageRecord *record) {
+    HRLMessageRecord *record) {
   herald::MessageRecord core;
   core.id = StdStringFromNSString(record.identifier);
   core.from = StdStringFromNSString(record.from);
@@ -174,7 +174,7 @@ static herald::MessageRecord CoreMessageRecordFromWrapper(
   return core;
 }
 
-static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest) {
+static herald::FileManifest CoreFileManifestFromWrapper(HRLFileManifest *manifest) {
   herald::FileManifest core;
   core.name = StdStringFromNSString(manifest.name);
   core.size = manifest.size;
@@ -186,12 +186,12 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 // --- session family ---
 
-@interface LKSessionHello ()
+@interface HRLSessionHello ()
 @property(nonatomic, copy, readwrite) NSString *user;
 @property(nonatomic, copy, readwrite) NSString *device;
 @end
 
-@implementation LKSessionHello
+@implementation HRLSessionHello
 
 - (instancetype)initWithUser:(NSString *)user device:(NSString *)device {
   if ((self = [super init])) {
@@ -220,12 +220,12 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 @end
 
-@interface LKSessionError ()
+@interface HRLSessionError ()
 @property(nonatomic, copy, readwrite) NSString *code;
 @property(nonatomic, copy, readwrite) NSString *detail;
 @end
 
-@implementation LKSessionError
+@implementation HRLSessionError
 
 - (instancetype)initWithCode:(NSString *)code detail:(NSString *)detail {
   if ((self = [super init])) {
@@ -256,12 +256,12 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 // --- presence family ---
 
-@interface LKPresenceChanged ()
+@interface HRLPresenceChanged ()
 @property(nonatomic, copy, readwrite) NSString *user;
 @property(nonatomic, readwrite) BOOL online;
 @end
 
-@implementation LKPresenceChanged
+@implementation HRLPresenceChanged
 
 - (instancetype)initWithUser:(NSString *)user online:(BOOL)online {
   if ((self = [super init])) {
@@ -292,13 +292,13 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 // --- call family ---
 
-@interface LKCallInvite ()
+@interface HRLCallInvite ()
 @property(nonatomic, copy, readwrite) NSString *callId;
 @property(nonatomic, copy, readwrite) NSString *to;
 @property(nonatomic, copy, readwrite) NSString *media;
 @end
 
-@implementation LKCallInvite
+@implementation HRLCallInvite
 
 - (instancetype)initWithCallId:(NSString *)callId to:(NSString *)to media:(NSString *)media {
   if ((self = [super init])) {
@@ -330,11 +330,11 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 @end
 
-@interface LKCallRef ()
+@interface HRLCallRef ()
 @property(nonatomic, copy, readwrite) NSString *callId;
 @end
 
-@implementation LKCallRef
+@implementation HRLCallRef
 
 - (instancetype)initWithCallId:(NSString *)callId {
   if ((self = [super init])) {
@@ -360,12 +360,12 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 @end
 
-@interface LKCallSdp ()
+@interface HRLCallSdp ()
 @property(nonatomic, copy, readwrite) NSString *callId;
 @property(nonatomic, copy, readwrite) NSString *sdp;
 @end
 
-@implementation LKCallSdp
+@implementation HRLCallSdp
 
 - (instancetype)initWithCallId:(NSString *)callId sdp:(NSString *)sdp {
   if ((self = [super init])) {
@@ -394,14 +394,14 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 @end
 
-@interface LKCallIce ()
+@interface HRLCallIce ()
 @property(nonatomic, copy, readwrite) NSString *callId;
 @property(nonatomic, copy, readwrite) NSString *candidate;
 @property(nonatomic, copy, readwrite) NSString *sdpMid;
 @property(nonatomic, readwrite) int sdpMLineIndex;
 @end
 
-@implementation LKCallIce
+@implementation HRLCallIce
 
 - (instancetype)initWithCallId:(NSString *)callId
                      candidate:(NSString *)candidate
@@ -439,12 +439,12 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 @end
 
-@interface LKCallEnd ()
+@interface HRLCallEnd ()
 @property(nonatomic, copy, readwrite) NSString *callId;
 @property(nonatomic, copy, readwrite, nullable) NSString *reason;
 @end
 
-@implementation LKCallEnd
+@implementation HRLCallEnd
 
 - (instancetype)initWithCallId:(NSString *)callId reason:(NSString *)reason {
   if ((self = [super init])) {
@@ -475,7 +475,7 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 // --- msg family ---
 
-@interface LKFileMeta ()
+@interface HRLFileMeta ()
 @property(nonatomic, copy, readwrite) NSString *name;
 @property(nonatomic, readwrite) int64_t size;
 @property(nonatomic, copy, readwrite) NSString *sha256;
@@ -483,7 +483,7 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 @property(nonatomic, copy, readwrite) NSString *fileId;
 @end
 
-@implementation LKFileMeta
+@implementation HRLFileMeta
 
 - (instancetype)initWithName:(NSString *)name
                         size:(int64_t)size
@@ -510,28 +510,28 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
   if (!body.has_value()) {
     return nil;
   }
-  return LKFileMetaFromCore(*body);
+  return HRLFileMetaFromCore(*body);
 }
 
 @end
 
-@interface LKMessageRecord ()
+@interface HRLMessageRecord ()
 @property(nonatomic, copy, readwrite) NSString *identifier;
 @property(nonatomic, copy, readwrite) NSString *from;
 @property(nonatomic, copy, readwrite) NSString *to;
 @property(nonatomic, copy, readwrite) NSString *text;
-@property(nonatomic, strong, readwrite, nullable) LKFileMeta *file;
+@property(nonatomic, strong, readwrite, nullable) HRLFileMeta *file;
 @property(nonatomic, readwrite) int64_t seq;
 @property(nonatomic, readwrite) int64_t ts;
 @end
 
-@implementation LKMessageRecord
+@implementation HRLMessageRecord
 
 - (instancetype)initWithIdentifier:(NSString *)identifier
                               from:(NSString *)from
                                 to:(NSString *)to
                               text:(NSString *)text
-                              file:(LKFileMeta *)file
+                              file:(HRLFileMeta *)file
                               seq:(int64_t)seq
                                ts:(int64_t)ts {
   if ((self = [super init])) {
@@ -556,24 +556,24 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
   if (!body.has_value()) {
     return nil;
   }
-  return LKMessageRecordFromCore(*body);
+  return HRLMessageRecordFromCore(*body);
 }
 
 @end
 
-@interface LKMsgSend ()
+@interface HRLMsgSend ()
 @property(nonatomic, copy, readwrite) NSString *identifier;
 @property(nonatomic, copy, readwrite) NSString *to;
 @property(nonatomic, copy, readwrite) NSString *text;
-@property(nonatomic, strong, readwrite, nullable) LKFileMeta *file;
+@property(nonatomic, strong, readwrite, nullable) HRLFileMeta *file;
 @end
 
-@implementation LKMsgSend
+@implementation HRLMsgSend
 
 - (instancetype)initWithIdentifier:(NSString *)identifier
                                 to:(NSString *)to
                               text:(NSString *)text
-                              file:(LKFileMeta *)file {
+                              file:(HRLFileMeta *)file {
   if ((self = [super init])) {
     _identifier = identifier;
     _to = to;
@@ -604,19 +604,19 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
       initWithIdentifier:NSStringFromStdString(body->id)
                       to:NSStringFromStdString(body->to)
                     text:NSStringFromStdString(body->text)
-                    file:body->file.has_value() ? LKFileMetaFromCore(*body->file)
+                    file:body->file.has_value() ? HRLFileMetaFromCore(*body->file)
                                                 : nil];
 }
 
 @end
 
-@interface LKMsgStored ()
+@interface HRLMsgStored ()
 @property(nonatomic, copy, readwrite) NSString *identifier;
 @property(nonatomic, readwrite) int64_t seq;
 @property(nonatomic, readwrite) int64_t ts;
 @end
 
-@implementation LKMsgStored
+@implementation HRLMsgStored
 
 - (instancetype)initWithIdentifier:(NSString *)identifier seq:(int64_t)seq ts:(int64_t)ts {
   if ((self = [super init])) {
@@ -648,13 +648,13 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 @end
 
-@interface LKMsgDeliver ()
-@property(nonatomic, strong, readwrite) LKMessageRecord *message;
+@interface HRLMsgDeliver ()
+@property(nonatomic, strong, readwrite) HRLMessageRecord *message;
 @end
 
-@implementation LKMsgDeliver
+@implementation HRLMsgDeliver
 
-- (instancetype)initWithMessage:(LKMessageRecord *)message {
+- (instancetype)initWithMessage:(HRLMessageRecord *)message {
   if ((self = [super init])) {
     _message = message;
   }
@@ -673,17 +673,17 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
   if (!body.has_value()) {
     return nil;
   }
-  return [[self alloc] initWithMessage:LKMessageRecordFromCore(body->message)];
+  return [[self alloc] initWithMessage:HRLMessageRecordFromCore(body->message)];
 }
 
 @end
 
-@interface LKMsgAck ()
+@interface HRLMsgAck ()
 @property(nonatomic, copy, readwrite) NSString *conversation;
 @property(nonatomic, readwrite) int64_t uptoSeq;
 @end
 
-@implementation LKMsgAck
+@implementation HRLMsgAck
 
 - (instancetype)initWithConversation:(NSString *)conversation uptoSeq:(int64_t)uptoSeq {
   if ((self = [super init])) {
@@ -712,12 +712,12 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 @end
 
-@interface LKMsgSync ()
+@interface HRLMsgSync ()
 @property(nonatomic, copy, readwrite) NSString *conversation;
 @property(nonatomic, readwrite) int64_t afterSeq;
 @end
 
-@implementation LKMsgSync
+@implementation HRLMsgSync
 
 - (instancetype)initWithConversation:(NSString *)conversation afterSeq:(int64_t)afterSeq {
   if ((self = [super init])) {
@@ -748,17 +748,17 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 // --- file family ---
 
-@interface LKFileOffer ()
+@interface HRLFileOffer ()
 @property(nonatomic, copy, readwrite) NSString *callId;
 @property(nonatomic, copy, readwrite) NSString *fileId;
-@property(nonatomic, strong, readwrite) LKFileManifest *manifest;
+@property(nonatomic, strong, readwrite) HRLFileManifest *manifest;
 @end
 
-@implementation LKFileOffer
+@implementation HRLFileOffer
 
 - (instancetype)initWithCallId:(NSString *)callId
                         fileId:(NSString *)fileId
-                      manifest:(LKFileManifest *)manifest {
+                      manifest:(HRLFileManifest *)manifest {
   if ((self = [super init])) {
     _callId = callId;
     _fileId = fileId;
@@ -785,7 +785,7 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
   return [[self alloc]
       initWithCallId:NSStringFromStdString(body->callId)
               fileId:NSStringFromStdString(body->fileId)
-            manifest:[[LKFileManifest alloc]
+            manifest:[[HRLFileManifest alloc]
                          initWithName:NSStringFromStdString(manifest.name)
                                  size:manifest.size
                             sha256Hex:NSStringFromStdString(manifest.sha256Hex)
@@ -795,12 +795,12 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 @end
 
-@interface LKFileAccept ()
+@interface HRLFileAccept ()
 @property(nonatomic, copy, readwrite) NSString *callId;
 @property(nonatomic, copy, readwrite) NSString *fileId;
 @end
 
-@implementation LKFileAccept
+@implementation HRLFileAccept
 
 - (instancetype)initWithCallId:(NSString *)callId fileId:(NSString *)fileId {
   if ((self = [super init])) {
@@ -829,13 +829,13 @@ static herald::FileManifest CoreFileManifestFromWrapper(LKFileManifest *manifest
 
 @end
 
-@interface LKFileCancel ()
+@interface HRLFileCancel ()
 @property(nonatomic, copy, readwrite) NSString *callId;
 @property(nonatomic, copy, readwrite) NSString *fileId;
 @property(nonatomic, copy, readwrite) NSString *reason;
 @end
 
-@implementation LKFileCancel
+@implementation HRLFileCancel
 
 - (instancetype)initWithCallId:(NSString *)callId fileId:(NSString *)fileId reason:(NSString *)reason {
   if ((self = [super init])) {

@@ -31,7 +31,7 @@ public struct OnboardingView: View {
             TextField("herald://join?…", text: $viewModel.inviteText, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
             errorText(inviteError)
-            LKButton(title: "Continue") {
+            HRLButton(title: "Continue") {
                 viewModel.submitInvite()
             }
         }
@@ -48,7 +48,7 @@ public struct OnboardingView: View {
             if viewModel.phase == .registering {
                 ProgressView()
             } else {
-                LKButton(title: "Register") {
+                HRLButton(title: "Register") {
                     Task { await viewModel.submitUsername() }
                 }
             }
@@ -98,11 +98,11 @@ public struct OnboardingView: View {
         title: String,
         @ViewBuilder content: () -> some View
     ) -> some View {
-        VStack(alignment: .leading, spacing: LKTokens.Spacing.s16) {
+        VStack(alignment: .leading, spacing: HRLTokens.Spacing.s16) {
             Text(title)
                 .font(.title2)
             content()
         }
-        .padding(LKTokens.Spacing.s24)
+        .padding(HRLTokens.Spacing.s24)
     }
 }

@@ -26,8 +26,8 @@ public final class ForegroundWebSocketSource: IncomingCallSource {
         pump = Task {
             for await event in events {
                 guard case let .envelope(envelope) = event,
-                      envelope.type == LKTypes.callInvite,
-                      let body = try? LKCallInvite.from(bodyJSON: envelope.bodyJSON)
+                      envelope.type == HRLTypes.callInvite,
+                      let body = try? HRLCallInvite.from(bodyJSON: envelope.bodyJSON)
                 else { continue }
                 streamContinuation.yield(IncomingCall(
                     callId: body.callId,

@@ -1,34 +1,34 @@
-// LKCallStateMachine implementation: Objective-C++ over herald::applyEvent
+// HRLCallStateMachine implementation: Objective-C++ over herald::applyEvent
 // (include/herald/call_state_machine.hpp, submodule tag v0.1.0). Total
 // conversions only; no C++ exception ever escapes this file.
 
-#import "LKCallStateMachine.h"
+#import "HRLCallStateMachine.h"
 
 #include <string>
 #include <vector>
 
 #include <herald/call_state_machine.hpp>
 
-@interface LKCallState ()
-@property(nonatomic, readwrite) LKCallStateKind kind;
+@interface HRLCallState ()
+@property(nonatomic, readwrite) HRLCallStateKind kind;
 @property(nonatomic, copy, readwrite) NSString *callId;
 @property(nonatomic, copy, readwrite) NSString *peer;
 @property(nonatomic, readwrite) BOOL video;
-@property(nonatomic, readwrite) LKEndReason endReason;
+@property(nonatomic, readwrite) HRLEndReason endReason;
 @end
 
-@interface LKCallEvent ()
-@property(nonatomic, readwrite) LKCallEventKind kind;
+@interface HRLCallEvent ()
+@property(nonatomic, readwrite) HRLCallEventKind kind;
 @property(nonatomic, copy, readwrite) NSString *callId;
 @property(nonatomic, copy, readwrite) NSString *peer;
 @property(nonatomic, readwrite) BOOL video;
 @end
 
-@interface LKEffect ()
-@property(nonatomic, readwrite) LKEffectKind kind;
+@interface HRLEffect ()
+@property(nonatomic, readwrite) HRLEffectKind kind;
 @property(nonatomic, copy, readwrite) NSString *messageType;
 @property(nonatomic, readwrite) NSInteger timeoutMs;
-@property(nonatomic, readwrite) LKEndReason reason;
+@property(nonatomic, readwrite) HRLEndReason reason;
 - (instancetype)initWithCoreEffect:(const herald::Effect &)effect;
 @end
 
@@ -47,138 +47,138 @@ static std::string StdStringFromNSString(NSString *value) {
   return bytes != nullptr ? std::string(bytes) : std::string();
 }
 
-static LKCallStateKind LKCallStateKindFromCore(herald::CallStateKind kind) {
+static HRLCallStateKind HRLCallStateKindFromCore(herald::CallStateKind kind) {
   switch (kind) {
   case herald::CallStateKind::Idle:
-    return LKCallStateKindIdle;
+    return HRLCallStateKindIdle;
   case herald::CallStateKind::OutgoingRinging:
-    return LKCallStateKindOutgoingRinging;
+    return HRLCallStateKindOutgoingRinging;
   case herald::CallStateKind::IncomingRinging:
-    return LKCallStateKindIncomingRinging;
+    return HRLCallStateKindIncomingRinging;
   case herald::CallStateKind::Connecting:
-    return LKCallStateKindConnecting;
+    return HRLCallStateKindConnecting;
   case herald::CallStateKind::Active:
-    return LKCallStateKindActive;
+    return HRLCallStateKindActive;
   case herald::CallStateKind::Reconnecting:
-    return LKCallStateKindReconnecting;
+    return HRLCallStateKindReconnecting;
   case herald::CallStateKind::Ended:
-    return LKCallStateKindEnded;
+    return HRLCallStateKindEnded;
   }
-  return LKCallStateKindIdle;
+  return HRLCallStateKindIdle;
 }
 
-static herald::CallStateKind CoreCallStateKindFromWrapper(LKCallStateKind kind) {
+static herald::CallStateKind CoreCallStateKindFromWrapper(HRLCallStateKind kind) {
   switch (kind) {
-  case LKCallStateKindIdle:
+  case HRLCallStateKindIdle:
     return herald::CallStateKind::Idle;
-  case LKCallStateKindOutgoingRinging:
+  case HRLCallStateKindOutgoingRinging:
     return herald::CallStateKind::OutgoingRinging;
-  case LKCallStateKindIncomingRinging:
+  case HRLCallStateKindIncomingRinging:
     return herald::CallStateKind::IncomingRinging;
-  case LKCallStateKindConnecting:
+  case HRLCallStateKindConnecting:
     return herald::CallStateKind::Connecting;
-  case LKCallStateKindActive:
+  case HRLCallStateKindActive:
     return herald::CallStateKind::Active;
-  case LKCallStateKindReconnecting:
+  case HRLCallStateKindReconnecting:
     return herald::CallStateKind::Reconnecting;
-  case LKCallStateKindEnded:
+  case HRLCallStateKindEnded:
     return herald::CallStateKind::Ended;
   }
   return herald::CallStateKind::Idle;
 }
 
-static LKEndReason LKEndReasonFromCore(herald::EndReason reason) {
+static HRLEndReason HRLEndReasonFromCore(herald::EndReason reason) {
   switch (reason) {
   case herald::EndReason::Normal:
-    return LKEndReasonNormal;
+    return HRLEndReasonNormal;
   case herald::EndReason::Busy:
-    return LKEndReasonBusy;
+    return HRLEndReasonBusy;
   case herald::EndReason::Rejected:
-    return LKEndReasonRejected;
+    return HRLEndReasonRejected;
   case herald::EndReason::Cancelled:
-    return LKEndReasonCancelled;
+    return HRLEndReasonCancelled;
   case herald::EndReason::Missed:
-    return LKEndReasonMissed;
+    return HRLEndReasonMissed;
   case herald::EndReason::Timeout:
-    return LKEndReasonTimeout;
+    return HRLEndReasonTimeout;
   case herald::EndReason::Error:
-    return LKEndReasonError;
+    return HRLEndReasonError;
   }
-  return LKEndReasonNormal;
+  return HRLEndReasonNormal;
 }
 
-static herald::EndReason CoreEndReasonFromWrapper(LKEndReason reason) {
+static herald::EndReason CoreEndReasonFromWrapper(HRLEndReason reason) {
   switch (reason) {
-  case LKEndReasonNormal:
+  case HRLEndReasonNormal:
     return herald::EndReason::Normal;
-  case LKEndReasonBusy:
+  case HRLEndReasonBusy:
     return herald::EndReason::Busy;
-  case LKEndReasonRejected:
+  case HRLEndReasonRejected:
     return herald::EndReason::Rejected;
-  case LKEndReasonCancelled:
+  case HRLEndReasonCancelled:
     return herald::EndReason::Cancelled;
-  case LKEndReasonMissed:
+  case HRLEndReasonMissed:
     return herald::EndReason::Missed;
-  case LKEndReasonTimeout:
+  case HRLEndReasonTimeout:
     return herald::EndReason::Timeout;
-  case LKEndReasonError:
+  case HRLEndReasonError:
     return herald::EndReason::Error;
   }
   return herald::EndReason::Normal;
 }
 
 static herald::CallEvent::Kind CoreCallEventKindFromWrapper(
-    LKCallEventKind kind) {
+    HRLCallEventKind kind) {
   switch (kind) {
-  case LKCallEventKindLocalInvite:
+  case HRLCallEventKindLocalInvite:
     return herald::CallEvent::LocalInvite;
-  case LKCallEventKindLocalAccept:
+  case HRLCallEventKindLocalAccept:
     return herald::CallEvent::LocalAccept;
-  case LKCallEventKindLocalReject:
+  case HRLCallEventKindLocalReject:
     return herald::CallEvent::LocalReject;
-  case LKCallEventKindLocalCancel:
+  case HRLCallEventKindLocalCancel:
     return herald::CallEvent::LocalCancel;
-  case LKCallEventKindLocalHangup:
+  case HRLCallEventKindLocalHangup:
     return herald::CallEvent::LocalHangup;
-  case LKCallEventKindRemoteInvite:
+  case HRLCallEventKindRemoteInvite:
     return herald::CallEvent::RemoteInvite;
-  case LKCallEventKindRemoteRinging:
+  case HRLCallEventKindRemoteRinging:
     return herald::CallEvent::RemoteRinging;
-  case LKCallEventKindRemoteAccept:
+  case HRLCallEventKindRemoteAccept:
     return herald::CallEvent::RemoteAccept;
-  case LKCallEventKindRemoteReject:
+  case HRLCallEventKindRemoteReject:
     return herald::CallEvent::RemoteReject;
-  case LKCallEventKindRemoteBusy:
+  case HRLCallEventKindRemoteBusy:
     return herald::CallEvent::RemoteBusy;
-  case LKCallEventKindRemoteCancel:
+  case HRLCallEventKindRemoteCancel:
     return herald::CallEvent::RemoteCancel;
-  case LKCallEventKindRemoteOffer:
+  case HRLCallEventKindRemoteOffer:
     return herald::CallEvent::RemoteOffer;
-  case LKCallEventKindRemoteAnswer:
+  case HRLCallEventKindRemoteAnswer:
     return herald::CallEvent::RemoteAnswer;
-  case LKCallEventKindRemoteIce:
+  case HRLCallEventKindRemoteIce:
     return herald::CallEvent::RemoteIce;
-  case LKCallEventKindRemoteIceRestart:
+  case HRLCallEventKindRemoteIceRestart:
     return herald::CallEvent::RemoteIceRestart;
-  case LKCallEventKindRemoteHangup:
+  case HRLCallEventKindRemoteHangup:
     return herald::CallEvent::RemoteHangup;
-  case LKCallEventKindIceConnected:
+  case HRLCallEventKindIceConnected:
     return herald::CallEvent::IceConnected;
-  case LKCallEventKindIceFailed:
+  case HRLCallEventKindIceFailed:
     return herald::CallEvent::IceFailed;
-  case LKCallEventKindNetworkChanged:
+  case HRLCallEventKindNetworkChanged:
     return herald::CallEvent::NetworkChanged;
-  case LKCallEventKindTimerRingExpired:
+  case HRLCallEventKindTimerRingExpired:
     return herald::CallEvent::TimerRingExpired;
-  case LKCallEventKindTimerConnectExpired:
+  case HRLCallEventKindTimerConnectExpired:
     return herald::CallEvent::TimerConnectExpired;
-  case LKCallEventKindTimerReconnectExpired:
+  case HRLCallEventKindTimerReconnectExpired:
     return herald::CallEvent::TimerReconnectExpired;
   }
   return herald::CallEvent::LocalInvite;
 }
 
-static herald::CallState CoreCallStateFromWrapper(LKCallState *state) {
+static herald::CallState CoreCallStateFromWrapper(HRLCallState *state) {
   herald::CallState core;
   core.kind = CoreCallStateKindFromWrapper(state.kind);
   core.callId = StdStringFromNSString(state.callId);
@@ -188,22 +188,22 @@ static herald::CallState CoreCallStateFromWrapper(LKCallState *state) {
   return core;
 }
 
-static LKCallState *LKCallStateFromCore(const herald::CallState &state) {
-  return [[LKCallState alloc]
-      initWithKind:LKCallStateKindFromCore(state.kind)
+static HRLCallState *HRLCallStateFromCore(const herald::CallState &state) {
+  return [[HRLCallState alloc]
+      initWithKind:HRLCallStateKindFromCore(state.kind)
              callId:NSStringFromStdString(state.callId)
                peer:NSStringFromStdString(state.peer)
               video:state.video ? YES : NO
-          endReason:LKEndReasonFromCore(state.reason)];
+          endReason:HRLEndReasonFromCore(state.reason)];
 }
 
-@implementation LKCallState
+@implementation HRLCallState
 
-- (instancetype)initWithKind:(LKCallStateKind)kind
+- (instancetype)initWithKind:(HRLCallStateKind)kind
                       callId:(NSString *)callId
                         peer:(NSString *)peer
                        video:(BOOL)video
-                   endReason:(LKEndReason)endReason {
+                   endReason:(HRLEndReason)endReason {
   if ((self = [super init])) {
     _kind = kind;
     _callId = callId;
@@ -214,19 +214,19 @@ static LKCallState *LKCallStateFromCore(const herald::CallState &state) {
   return self;
 }
 
-+ (LKCallState *)idle {
-  return [[LKCallState alloc] initWithKind:LKCallStateKindIdle
++ (HRLCallState *)idle {
+  return [[HRLCallState alloc] initWithKind:HRLCallStateKindIdle
                                      callId:@""
                                        peer:@""
                                       video:NO
-                                  endReason:LKEndReasonNormal];
+                                  endReason:HRLEndReasonNormal];
 }
 
 @end
 
-@implementation LKCallEvent
+@implementation HRLCallEvent
 
-- (instancetype)initWithKind:(LKCallEventKind)kind
+- (instancetype)initWithKind:(HRLCallEventKind)kind
                       callId:(NSString *)callId
                         peer:(NSString *)peer
                        video:(BOOL)video {
@@ -241,36 +241,36 @@ static LKCallState *LKCallStateFromCore(const herald::CallState &state) {
 
 @end
 
-@implementation LKEffect
+@implementation HRLEffect
 
 - (instancetype)initWithCoreEffect:(const herald::Effect &)effect {
   if ((self = [super init])) {
-    _kind = static_cast<LKEffectKind>(effect.kind);
+    _kind = static_cast<HRLEffectKind>(effect.kind);
     _messageType = NSStringFromStdString(effect.messageType);
     _timeoutMs = effect.timeoutMs;
-    _reason = LKEndReasonFromCore(effect.reason);
+    _reason = HRLEndReasonFromCore(effect.reason);
   }
   return self;
 }
 
 @end
 
-@implementation LKCallStateMachine {
+@implementation HRLCallStateMachine {
   herald::CallState _coreState;
 }
 
-- (instancetype)initWithState:(LKCallState *)state {
+- (instancetype)initWithState:(HRLCallState *)state {
   if ((self = [super init])) {
     _coreState = CoreCallStateFromWrapper(state);
   }
   return self;
 }
 
-- (LKCallState *)state {
-  return LKCallStateFromCore(_coreState);
+- (HRLCallState *)state {
+  return HRLCallStateFromCore(_coreState);
 }
 
-- (NSArray<LKEffect *> *)applyWithEvent:(LKCallEvent *)event {
+- (NSArray<HRLEffect *> *)applyWithEvent:(HRLCallEvent *)event {
   herald::CallEvent coreEvent;
   coreEvent.kind = CoreCallEventKindFromWrapper(event.kind);
   coreEvent.callId = StdStringFromNSString(event.callId);
@@ -281,10 +281,10 @@ static LKCallState *LKCallStateFromCore(const herald::CallState &state) {
       herald::applyEvent(_coreState, coreEvent);
   _coreState = transition.next;
 
-  NSMutableArray<LKEffect *> *effects =
+  NSMutableArray<HRLEffect *> *effects =
       [NSMutableArray arrayWithCapacity:transition.effects.size()];
   for (const herald::Effect &effect : transition.effects) {
-    [effects addObject:[[LKEffect alloc] initWithCoreEffect:effect]];
+    [effects addObject:[[HRLEffect alloc] initWithCoreEffect:effect]];
   }
   return [effects copy];
 }

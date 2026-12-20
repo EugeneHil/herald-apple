@@ -1,4 +1,4 @@
-// TDD smoke test (Plan 4 Task 1 / LNK-27, Step 1): the minimal LKEnvelope
+// TDD smoke test (Plan 4 Task 1 / LNK-27, Step 1): the minimal HRLEnvelope
 // wrapper must round-trip the spec 4.2 example envelope through the C++ core.
 
 import CoreBridge
@@ -13,7 +13,7 @@ final class CoreBridgeSmokeTests: XCTestCase {
 
     func test_envelope_roundtrip_through_core_bridge() throws {
         let parsed = try XCTUnwrap(
-            LKEnvelope.parse(jsonString: wireEnvelope).envelope,
+            HRLEnvelope.parse(jsonString: wireEnvelope).envelope,
             "the spec 4.2 example envelope must parse"
         )
 
@@ -32,7 +32,7 @@ final class CoreBridgeSmokeTests: XCTestCase {
 
         let serialized = parsed.wireJSON
         let reparsed = try XCTUnwrap(
-            LKEnvelope.parse(jsonString: serialized).envelope,
+            HRLEnvelope.parse(jsonString: serialized).envelope,
             "the serialized envelope must parse again"
         )
         XCTAssertEqual(reparsed.v, parsed.v)

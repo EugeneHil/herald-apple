@@ -56,8 +56,8 @@ final class ConversationTests: XCTestCase {
 
         let pending = await context.outbox.pending()
         XCTAssertEqual(pending.count, 1, "the send rides the outbox until msg.stored")
-        XCTAssertEqual(pending.first?.envelope.type, LKTypes.msgSend)
-        XCTAssertEqual(context.signaling.types, [LKTypes.msgSend], "the first attempt goes out immediately")
+        XCTAssertEqual(pending.first?.envelope.type, HRLTypes.msgSend)
+        XCTAssertEqual(context.signaling.types, [HRLTypes.msgSend], "the first attempt goes out immediately")
         XCTAssertTrue(context.viewModel.draft.isEmpty, "the draft clears once queued")
     }
 
@@ -73,7 +73,7 @@ final class ConversationTests: XCTestCase {
 
         let myRead = await store.myReadSeq(conversation: conversation)
         XCTAssertEqual(myRead, 1, "opening the conversation reads everything")
-        XCTAssertEqual(context.signaling.types, [LKTypes.msgAckRead], "the peer learns about the read")
+        XCTAssertEqual(context.signaling.types, [HRLTypes.msgAckRead], "the peer learns about the read")
     }
 
     func test_file_bubble_labels_transport() async throws {
@@ -182,7 +182,7 @@ final class ConversationTests: XCTestCase {
         // ack-read to the peer, no my-read watermark advance.
         let acked = await waitFor(
             timeoutSeconds: 0.3,
-            context.signaling.types.contains(LKTypes.msgAckRead)
+            context.signaling.types.contains(HRLTypes.msgAckRead)
         )
         XCTAssertFalse(acked, "own msg.stored must not ack-read to the peer")
         let myRead = await store.myReadSeq(conversation: conversation)
@@ -203,7 +203,7 @@ final class ConversationTests: XCTestCase {
 
         context.viewModel.start()
         context.events.yield(.messageStored(record))
-        let readSent = await waitFor(context.signaling.types.contains(LKTypes.msgAckRead))
+        let readSent = await waitFor(context.signaling.types.contains(HRLTypes.msgAckRead))
         XCTAssertTrue(readSent, "an incoming message in the open chat marks it read at once")
         context.viewModel.stop()
     }

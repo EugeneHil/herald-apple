@@ -62,7 +62,7 @@ final class ConversationSendTests: XCTestCase {
         XCTAssertEqual(route, .server)
         XCTAssertTrue(transport.calls.contains { $0.request.httpMethod == "PUT" }, "the bytes went over HTTP")
         let envelope = try XCTUnwrap(recorder.envelopes.first)
-        let message = try LKMsgSend.from(bodyJSON: envelope.bodyJSON)
+        let message = try HRLMsgSend.from(bodyJSON: envelope.bodyJSON)
         XCTAssertEqual(message.to, peer, "the upload is recorded as a message to the peer")
         XCTAssertEqual(try XCTUnwrap(message.file).transport, "server")
     }
@@ -86,8 +86,8 @@ final class ConversationSendTests: XCTestCase {
             return XCTFail("a call with the peer is live, so the file is offered over its data channel")
         }
         XCTAssertEqual(sentCallId, callId)
-        let offer = try XCTUnwrap(signaling.envelopesOfType(LKTypes.fileOffer).first)
-        XCTAssertEqual(try LKFileOffer.from(bodyJSON: offer.bodyJSON).fileId, fileId)
+        let offer = try XCTUnwrap(signaling.envelopesOfType(HRLTypes.fileOffer).first)
+        XCTAssertEqual(try HRLFileOffer.from(bodyJSON: offer.bodyJSON).fileId, fileId)
         XCTAssertFalse(
             transport.calls.contains { $0.request.httpMethod == "PUT" },
             "nothing goes over HTTP while the data channel is open"
@@ -112,7 +112,7 @@ final class ConversationSendTests: XCTestCase {
 
         XCTAssertEqual(route, .server, "the ended call's channel is gone")
         XCTAssertTrue(
-            signaling.envelopesOfType(LKTypes.fileOffer).isEmpty,
+            signaling.envelopesOfType(HRLTypes.fileOffer).isEmpty,
             "the file must not be offered over the dead channel"
         )
     }

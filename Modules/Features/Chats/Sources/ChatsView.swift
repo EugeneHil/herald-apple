@@ -20,7 +20,7 @@ public struct ChatsView: View {
 
     public var body: some View {
         NavigationStack {
-            VStack(spacing: LKTokens.Spacing.s8) {
+            VStack(spacing: HRLTokens.Spacing.s8) {
                 if viewModel.showOfflineBanner {
                     Banner(message: "Offline — messages send when you are back")
                 }
@@ -30,7 +30,7 @@ public struct ChatsView: View {
                 #if os(iOS)
                     .textInputAutocapitalization(.never)
                 #endif
-                    .padding(.horizontal, LKTokens.Spacing.s8)
+                    .padding(.horizontal, HRLTokens.Spacing.s8)
                     .onChange(of: query) { _, newValue in
                         searchTask?.cancel()
                         searchTask = Task {
@@ -56,7 +56,7 @@ public struct ChatsView: View {
                 }
                 .listStyle(.plain)
             }
-            .padding(.top, LKTokens.Spacing.s8)
+            .padding(.top, HRLTokens.Spacing.s8)
             .task {
                 viewModel.start()
                 await viewModel.refresh()
@@ -77,7 +77,7 @@ public struct ChatsView: View {
             Text("No matches")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, LKTokens.Spacing.s8)
+                .padding(.horizontal, HRLTokens.Spacing.s8)
         } else {
             List(results, id: \.self) { user in
                 Button {
@@ -114,8 +114,8 @@ private struct PresenceDot: View {
         if visible {
             Circle()
                 .fill(.green)
-                .frame(width: LKTokens.Spacing.s8, height: LKTokens.Spacing.s8)
-                .offset(x: LKTokens.Spacing.s32, y: LKTokens.Spacing.s24)
+                .frame(width: HRLTokens.Spacing.s8, height: HRLTokens.Spacing.s8)
+                .offset(x: HRLTokens.Spacing.s32, y: HRLTokens.Spacing.s24)
                 .accessibilityLabel("Online")
         }
     }

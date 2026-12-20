@@ -108,12 +108,12 @@ private let coreBridge = Target.target(
     headers: .headers(
         public: [
             "Modules/CoreBridge/Sources/CoreBridge.h",
-            "Modules/CoreBridge/Sources/LKEnvelope.h",
-            "Modules/CoreBridge/Sources/LKTypes.h",
-            "Modules/CoreBridge/Sources/LKFileTransfer.h",
-            "Modules/CoreBridge/Sources/LKMessages.h",
-            "Modules/CoreBridge/Sources/LKConversationHistory.h",
-            "Modules/CoreBridge/Sources/LKCallStateMachine.h",
+            "Modules/CoreBridge/Sources/HRLEnvelope.h",
+            "Modules/CoreBridge/Sources/HRLTypes.h",
+            "Modules/CoreBridge/Sources/HRLFileTransfer.h",
+            "Modules/CoreBridge/Sources/HRLMessages.h",
+            "Modules/CoreBridge/Sources/HRLConversationHistory.h",
+            "Modules/CoreBridge/Sources/HRLCallStateMachine.h",
         ]
     ),
     scripts: [
@@ -428,7 +428,7 @@ private let callStatsMacTests = Target.target(
 )
 
 // Pure-Swift module (Plan 4 Task 9): the call coordinator driving the core
-// call state machine (LKCallStateMachine through CoreBridge), the timer
+// call state machine (HRLCallStateMachine through CoreBridge), the timer
 // actor behind the machine's StartTimer/CancelTimer effects and the
 // reporting/incoming-source seams CallKit (Task 10) and the Mac presenter
 // implement. Consumes Signaling envelopes and events, CallEngine's media
@@ -562,8 +562,8 @@ private let callKitIntegrationMacTests = Target.target(
 
 // Pure-Swift module (Plan 4 Task 11): P2P file transfer over the call's data
 // channel with ack framing and backpressure, plus the server transport
-// fallback. Consumes CoreBridge chunking (LKFileChunker/LKFileReassembler/
-// LKAckTracker), CallEngine's data channel, ServerAPI's FilesClient and
+// fallback. Consumes CoreBridge chunking (HRLFileChunker/HRLFileReassembler/
+// HRLAckTracker), CallEngine's data channel, ServerAPI's FilesClient and
 // Signaling events for the file.* envelopes. Explicit modules are disabled
 // here as well: the clang dependency scanner cannot consume the Signaling
 // framework's modulemap while Signaling is still compiling (LNK-32).

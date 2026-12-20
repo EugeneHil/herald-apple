@@ -6,14 +6,14 @@
 
 #import <Foundation/Foundation.h>
 
-@class LKEnvelope;
+@class HRLEnvelope;
 
 NS_ASSUME_NONNULL_BEGIN
 
 /// One validation problem reported by the core; path is a JSON path such as
 /// "v" or "body.sdp" (core ValidationError).
 NS_SWIFT_SENDABLE
-@interface LKValidationError : NSObject
+@interface HRLValidationError : NSObject
 @property (nonatomic, readonly, copy) NSString *path;
 @property (nonatomic, readonly, copy) NSString *message;
 - (instancetype)init NS_UNAVAILABLE;
@@ -24,19 +24,19 @@ NS_SWIFT_SENDABLE
 /// present only when errors is empty; unsupportedVersion flags any v != 1 so
 /// callers can answer with session.error{code:"unsupported_version"}.
 NS_SWIFT_SENDABLE
-@interface LKParseResult : NSObject
-@property (nonatomic, readonly, strong, nullable) LKEnvelope *envelope;
-@property (nonatomic, readonly, copy) NSArray<LKValidationError *> *errors;
+@interface HRLParseResult : NSObject
+@property (nonatomic, readonly, strong, nullable) HRLEnvelope *envelope;
+@property (nonatomic, readonly, copy) NSArray<HRLValidationError *> *errors;
 @property (nonatomic, readonly) BOOL unsupportedVersion;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
 /// Protocol v1 envelope (spec 4.2) wrapping herald::Envelope. body stays raw
-/// JSON in canonical form; the typed per-family accessors in LKMessages.h
+/// JSON in canonical form; the typed per-family accessors in HRLMessages.h
 /// produce and consume it.
 NS_SWIFT_SENDABLE
-@interface LKEnvelope : NSObject
+@interface HRLEnvelope : NSObject
 @property (nonatomic, readonly) NSInteger v;
 @property (nonatomic, readonly, copy) NSString *type;
 /// Wire field "id".
@@ -63,7 +63,7 @@ NS_SWIFT_SENDABLE
 /// Parses wire-format JSON through the core (size, strict UTF-8 and nesting
 /// checks happen before any JSON parsing). Never throws: a parse failure
 /// surfaces in the returned result's errors.
-+ (LKParseResult *)parseJSONString:(NSString *)jsonString NS_SWIFT_NAME(parse(jsonString:));
++ (HRLParseResult *)parseJSONString:(NSString *)jsonString NS_SWIFT_NAME(parse(jsonString:));
 @end
 
 NS_ASSUME_NONNULL_END

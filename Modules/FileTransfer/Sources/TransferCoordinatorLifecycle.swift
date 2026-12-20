@@ -121,16 +121,16 @@ extension TransferCoordinator {
     }
 
     func recordCompletion(_ completed: CompletedTransfer, to peer: String) async {
-        let meta = LKFileMeta(
+        let meta = HRLFileMeta(
             name: completed.name,
             size: completed.size,
             sha256: completed.sha256,
             transport: completed.transport.rawValue,
             fileId: completed.fileId
         )
-        let body = LKMsgSend(identifier: UUID().uuidString, to: peer, text: "", file: meta)
+        let body = HRLMsgSend(identifier: UUID().uuidString, to: peer, text: "", file: meta)
         let envelope = Self.envelope(
-            LKTypes.msgSend, bodyJSON: body.bodyJSON, ts: nowMs()
+            HRLTypes.msgSend, bodyJSON: body.bodyJSON, ts: nowMs()
         )
         await recorder.record(envelope)
     }
@@ -151,7 +151,7 @@ extension TransferCoordinator {
         return number.int64Value
     }
 
-    static func envelope(_ type: String, bodyJSON: String, ts: Int64) -> LKEnvelope {
-        LKEnvelope(v: 1, type: type, id: UUID().uuidString, ts: ts, bodyJSON: bodyJSON)
+    static func envelope(_ type: String, bodyJSON: String, ts: Int64) -> HRLEnvelope {
+        HRLEnvelope(v: 1, type: type, id: UUID().uuidString, ts: ts, bodyJSON: bodyJSON)
     }
 }

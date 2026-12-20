@@ -28,11 +28,11 @@ final class SignalingClientTests: XCTestCase {
         let session = try XCTUnwrap(factory.sessions.first, "the client must create exactly one session to connect")
         let helloWire = try XCTUnwrap(session.sentFrames.first, "session.hello must be the first frame sent after connect")
 
-        let parsed = LKEnvelope.parse(jsonString: helloWire)
+        let parsed = HRLEnvelope.parse(jsonString: helloWire)
         let envelope = try XCTUnwrap(parsed.envelope, "the hello frame must be a valid protocol v1 envelope")
-        XCTAssertEqual(envelope.type, LKTypes.sessionHello)
+        XCTAssertEqual(envelope.type, HRLTypes.sessionHello)
 
-        let hello = try LKSessionHello.from(bodyJSON: envelope.bodyJSON)
+        let hello = try HRLSessionHello.from(bodyJSON: envelope.bodyJSON)
         XCTAssertEqual(hello.user, "eugene")
         XCTAssertEqual(hello.device, "dev-1")
 
@@ -118,13 +118,13 @@ final class SignalingClientTests: XCTestCase {
         defer { collector.cancel() }
 
         let session = try XCTUnwrap(factory.sessions.first)
-        let oversized = String(repeating: "a", count: Int(LKTypes.maxEnvelopeBytes) + 1)
+        let oversized = String(repeating: "a", count: Int(HRLTypes.maxEnvelopeBytes) + 1)
         session.enqueue(.text(oversized))
 
         try await waitUntil("the oversized frame error") {
             recorder.hasError { error in
                 if case let .oversizedFrame(bytes) = error {
-                    return bytes == Int(LKTypes.maxEnvelopeBytes) + 1
+                    return bytes == Int(HRLTypes.maxEnvelopeBytes) + 1
                 }
                 return false
             }
@@ -170,7 +170,7 @@ final class SignalingClientTests: XCTestCase {
         let (client, factory, collector) = (started.client, started.factory, started.collector)
         defer { collector.cancel() }
 
-        try await client.send(makeEnvelope(type: LKTypes.sessionPing))
+        try await client.send(makeEnvelope(type: HRLTypes.sessionPing))
         try await waitUntil("the envelope reached the socket") { (factory.sessions.first?.sentFrames.count ?? 0) == 2 }
 
         let request = try XCTUnwrap(factory.requests.first, "the client must hand the session factory the request")
@@ -192,7 +192,7 @@ final class SignalingClientTests: XCTestCase {
             tokenProvider: { "some-token" }
         )
         do {
-            try await client.send(makeEnvelope(type: LKTypes.sessionPing))
+            try await client.send(makeEnvelope(type: HRLTypes.sessionPing))
             XCTFail("sending without a live connection must throw")
         } catch let error as SignalingError {
             if case .notConnected = error {

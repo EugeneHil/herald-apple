@@ -45,7 +45,7 @@ final class ReceiptEventTests: XCTestCase {
 
         let conversation = ConversationKey.key(alice, bob)
         let ack = Fixtures.ackEnvelope(
-            type: LKTypes.msgAckRead,
+            type: HRLTypes.msgAckRead,
             conversation: conversation,
             uptoSeq: 4
         )

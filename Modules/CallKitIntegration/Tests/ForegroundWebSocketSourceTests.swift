@@ -12,13 +12,13 @@ import Signaling
 import XCTest
 
 /// Builds a call.invite envelope.
-private func inviteEnvelope(callId: String, peer: String, media: String) -> LKEnvelope {
-    LKEnvelope(
+private func inviteEnvelope(callId: String, peer: String, media: String) -> HRLEnvelope {
+    HRLEnvelope(
         v: 1,
-        type: LKTypes.callInvite,
+        type: HRLTypes.callInvite,
         id: "env-invite-\(callId)",
         ts: 1000,
-        bodyJSON: LKCallInvite(callId: callId, to: peer, media: media).bodyJSON
+        bodyJSON: HRLCallInvite(callId: callId, to: peer, media: media).bodyJSON
     )
 }
 
@@ -51,9 +51,9 @@ final class ForegroundWebSocketSourceTests: XCTestCase {
         let (events, continuation) = AsyncStream<SignalingEvent>.makeStream(bufferingPolicy: .unbounded)
         let source = ForegroundWebSocketSource(events: events)
 
-        continuation.yield(.envelope(LKEnvelope(
+        continuation.yield(.envelope(HRLEnvelope(
             v: 1,
-            type: LKTypes.callInvite,
+            type: HRLTypes.callInvite,
             id: "env-bad",
             ts: 1000,
             bodyJSON: "{\"callId\":42}"
@@ -83,7 +83,7 @@ final class ForegroundWebSocketSourceTests: XCTestCase {
             XCTFail("expected the envelope event on the coordinator copy")
             return
         }
-        XCTAssertEqual(envelope.type, LKTypes.callInvite)
+        XCTAssertEqual(envelope.type, HRLTypes.callInvite)
         let secondEvent = await coordinatorIterator.next()
         guard case .connected = secondEvent else {
             XCTFail("expected the connected event on the coordinator copy")

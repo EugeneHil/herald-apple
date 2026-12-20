@@ -74,7 +74,7 @@ struct CoordinatorFixture: @unchecked Sendable {
     }
 
     /// Yields one event onto the coordinator's signaling event stream.
-    func simulateEnvelope(_ envelope: LKEnvelope) {
+    func simulateEnvelope(_ envelope: HRLEnvelope) {
         signalingEventsContinuation.yield(.envelope(envelope))
     }
 
@@ -95,7 +95,7 @@ struct CoordinatorFixture: @unchecked Sendable {
     func startOutgoingCall(peer: String = "anna", media: CallMedia = .audio) async throws {
         await coordinator.invite(peer: peer, media: media)
         try await waitUntil("the call.invite envelope is sent") {
-            signaling.sentTypes.contains(LKTypes.callInvite)
+            signaling.sentTypes.contains(HRLTypes.callInvite)
         }
     }
 
@@ -107,7 +107,7 @@ struct CoordinatorFixture: @unchecked Sendable {
         }
         await coordinator.accept()
         try await waitUntil("the call.accept envelope is sent") {
-            signaling.sentTypes.contains(LKTypes.callAccept)
+            signaling.sentTypes.contains(HRLTypes.callAccept)
         }
     }
 
@@ -174,25 +174,25 @@ func makeFixture(test: XCTestCase) async -> CoordinatorFixture {
 
 // MARK: - Wire helpers
 
-/// Builds a call.* envelope with an LKCallEnd body (reject/cancel/hangup/busy).
-func callEndEnvelope(type: String, callId: String, reason: String? = nil) -> LKEnvelope {
-    LKEnvelope(
+/// Builds a call.* envelope with an HRLCallEnd body (reject/cancel/hangup/busy).
+func callEndEnvelope(type: String, callId: String, reason: String? = nil) -> HRLEnvelope {
+    HRLEnvelope(
         v: 1,
         type: type,
         id: "env-\(type)-\(callId)",
         ts: 1000,
-        bodyJSON: LKCallEnd(callId: callId, reason: reason).bodyJSON
+        bodyJSON: HRLCallEnd(callId: callId, reason: reason).bodyJSON
     )
 }
 
-/// Builds a call.* envelope with an LKCallRef body (ringing/accept/ice-restart).
-func callRefEnvelope(type: String, callId: String) -> LKEnvelope {
-    LKEnvelope(
+/// Builds a call.* envelope with an HRLCallRef body (ringing/accept/ice-restart).
+func callRefEnvelope(type: String, callId: String) -> HRLEnvelope {
+    HRLEnvelope(
         v: 1,
         type: type,
         id: "env-\(type)-\(callId)",
         ts: 1000,
-        bodyJSON: LKCallRef(callId: callId).bodyJSON
+        bodyJSON: HRLCallRef(callId: callId).bodyJSON
     )
 }
 

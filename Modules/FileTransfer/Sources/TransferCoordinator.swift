@@ -29,7 +29,7 @@ public actor TransferCoordinator {
         let callId: String
         let peer: String
         let fileURL: URL
-        let manifest: LKFileManifest
+        let manifest: HRLFileManifest
         let fileIdData: Data
         let channel: any TransferChannel
         var sender: P2PFileSender?
@@ -125,7 +125,7 @@ public actor TransferCoordinator {
             throw TransferError.unreadable
         }
         // chunkSize 0 → the core's default (16 KiB).
-        let manifest = LKFileManifest.make(
+        let manifest = HRLFileManifest.make(
             name: fileURL.lastPathComponent,
             size: UInt64(size),
             sha256Hex: digest,
@@ -133,9 +133,9 @@ public actor TransferCoordinator {
         )
         let fileIdData = makeFileId()
         let hex = Hex.encode(fileIdData)
-        let offer = LKFileOffer(callId: callId, fileId: hex, manifest: manifest)
+        let offer = HRLFileOffer(callId: callId, fileId: hex, manifest: manifest)
         let envelope = Self.envelope(
-            LKTypes.fileOffer, bodyJSON: offer.bodyJSON, ts: nowMs()
+            HRLTypes.fileOffer, bodyJSON: offer.bodyJSON, ts: nowMs()
         )
         try await signaling.send(envelope)
         try? await channel.send(Data(envelope.wireJSON.utf8))
@@ -185,7 +185,7 @@ public actor TransferCoordinator {
         }
         // 2) A chunk frame for one of our receivers; its acks go back over
         //    the data channel.
-        if let frame = LKFileChunker.parse(frame: data) {
+        if let frame = HRLFileChunker.parse(frame: data) {
             let hex = Hex.encode(frame.fileId)
             guard let entry = incoming[hex] else {
                 return
@@ -201,7 +201,7 @@ public actor TransferCoordinator {
         }
         // 3) A file.* envelope riding the data channel.
         guard let json = String(data: data, encoding: .utf8),
-              let envelope = LKEnvelope.parse(jsonString: json).envelope
+              let envelope = HRLEnvelope.parse(jsonString: json).envelope
         else {
             return
         }
@@ -210,9 +210,9 @@ public actor TransferCoordinator {
 
     /// Cancels one transfer and announces it on both transports.
     public func cancel(callId: String, fileId: String, reason: String) async {
-        let body = LKFileCancel(callId: callId, fileId: fileId, reason: reason)
+        let body = HRLFileCancel(callId: callId, fileId: fileId, reason: reason)
         let envelope = Self.envelope(
-            LKTypes.fileCancel, bodyJSON: body.bodyJSON, ts: nowMs()
+            HRLTypes.fileCancel, bodyJSON: body.bodyJSON, ts: nowMs()
         )
         try? await signaling.send(envelope)
         if let channel = channels[callId] {
@@ -223,13 +223,13 @@ public actor TransferCoordinator {
 
     // MARK: - Envelope paths
 
-    private func routeEnvelope(_ envelope: LKEnvelope) async {
+    private func routeEnvelope(_ envelope: HRLEnvelope) async {
         switch envelope.type {
-        case LKTypes.fileOffer:
+        case HRLTypes.fileOffer:
             await receiveFileOffer(envelope)
-        case LKTypes.fileAccept:
+        case HRLTypes.fileAccept:
             await startOutgoingSend(envelope)
-        case LKTypes.fileCancel:
+        case HRLTypes.fileCancel:
             await receiveFileCancel(envelope)
         default:
             break
@@ -239,8 +239,8 @@ public actor TransferCoordinator {
     /// An inbound file.offer: register a receiver and answer file.accept on
     /// both transports. Duplicates (the envelope arrives via signaling and
     /// via the data channel) are ignored.
-    private func receiveFileOffer(_ envelope: LKEnvelope) async {
-        guard let offer = try? LKFileOffer.from(bodyJSON: envelope.bodyJSON),
+    private func receiveFileOffer(_ envelope: HRLEnvelope) async {
+        guard let offer = try? HRLFileOffer.from(bodyJSON: envelope.bodyJSON),
               incoming[offer.fileId] == nil,
               let fileIdData = Hex.decode(offer.fileId)
         else {
@@ -251,9 +251,9 @@ public actor TransferCoordinator {
             callId: offer.callId, fileIdHex: offer.fileId, receiver: receiver
         )
         forwardProgress(receiver.progress)
-        let body = LKFileAccept(callId: offer.callId, fileId: offer.fileId)
+        let body = HRLFileAccept(callId: offer.callId, fileId: offer.fileId)
         let accept = Self.envelope(
-            LKTypes.fileAccept, bodyJSON: body.bodyJSON, ts: nowMs()
+            HRLTypes.fileAccept, bodyJSON: body.bodyJSON, ts: nowMs()
         )
         try? await signaling.send(accept)
         if let channel = channels[offer.callId] {
@@ -263,8 +263,8 @@ public actor TransferCoordinator {
 
     /// A file.accept for one of our offers: build the sender and start its
     /// loop under a completion task. Duplicates are ignored.
-    private func startOutgoingSend(_ envelope: LKEnvelope) async {
-        guard let accept = try? LKFileAccept.from(bodyJSON: envelope.bodyJSON),
+    private func startOutgoingSend(_ envelope: HRLEnvelope) async {
+        guard let accept = try? HRLFileAccept.from(bodyJSON: envelope.bodyJSON),
               var entry = outgoing[accept.fileId],
               entry.sender == nil,
               let sender = try? P2PFileSender(
@@ -284,8 +284,8 @@ public actor TransferCoordinator {
         forwardProgress(sender.progress)
     }
 
-    private func receiveFileCancel(_ envelope: LKEnvelope) async {
-        guard let cancel = try? LKFileCancel.from(bodyJSON: envelope.bodyJSON) else {
+    private func receiveFileCancel(_ envelope: HRLEnvelope) async {
+        guard let cancel = try? HRLFileCancel.from(bodyJSON: envelope.bodyJSON) else {
             return
         }
         // The peer already announced the cancel on both transports.

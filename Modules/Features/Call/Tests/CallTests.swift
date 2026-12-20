@@ -71,7 +71,7 @@ final class CallTests: XCTestCase {
 
         await context.viewModel.hangup()
         try await waitUntil("the hangup envelope is sent") {
-            context.signaling.sentTypes.contains(LKTypes.callHangup)
+            context.signaling.sentTypes.contains(HRLTypes.callHangup)
         }
         try await waitUntil("the call ends") {
             context.viewModel.state.kind == .idle
@@ -132,7 +132,7 @@ final class CallTests: XCTestCase {
 
             view.accept()
             try await waitUntil("the call.accept envelope is sent") {
-                accepted.signaling.sentTypes.contains(LKTypes.callAccept)
+                accepted.signaling.sentTypes.contains(HRLTypes.callAccept)
             }
             try await waitUntil("the state moves past ringing") {
                 accepted.viewModel.state.kind == .connecting
@@ -152,7 +152,7 @@ final class CallTests: XCTestCase {
 
             rejectView.reject()
             try await waitUntil("the call.reject envelope is sent") {
-                rejected.signaling.sentTypes.contains(LKTypes.callReject)
+                rejected.signaling.sentTypes.contains(HRLTypes.callReject)
             }
             try await waitUntil("the rejected call ends") {
                 rejected.viewModel.state.kind == .idle

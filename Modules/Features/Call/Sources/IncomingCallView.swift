@@ -29,23 +29,23 @@ import SwiftUI
         }
 
         public var body: some View {
-            VStack(spacing: LKTokens.Spacing.s16) {
+            VStack(spacing: HRLTokens.Spacing.s16) {
                 Text(peer)
                     .font(.title2)
                     .accessibilityLabel("Incoming call from \(peer)")
                 Text(isVideo ? "Video call" : "Audio call")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                HStack(spacing: LKTokens.Spacing.s16) {
-                    LKButton(title: "Decline") {
+                HStack(spacing: HRLTokens.Spacing.s16) {
+                    HRLButton(title: "Decline") {
                         reject()
                     }
-                    LKButton(title: "Accept") {
+                    HRLButton(title: "Accept") {
                         accept()
                     }
                 }
             }
-            .padding(LKTokens.Spacing.s24)
+            .padding(HRLTokens.Spacing.s24)
         }
     }
 #endif

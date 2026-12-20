@@ -13,7 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// immutable, so the object is safe to cross actor boundaries (Task 11
 /// hands manifests into the transfer actors).
 NS_SWIFT_SENDABLE
-@interface LKFileManifest : NSObject
+@interface HRLFileManifest : NSObject
 @property (nonatomic, readonly, copy) NSString *name;
 @property (nonatomic, readonly) uint64_t size;
 @property (nonatomic, readonly, copy) NSString *sha256Hex;
@@ -42,7 +42,7 @@ NS_SWIFT_SENDABLE
 /// herald::ChunkFrame — a parsed chunk frame; fileId is the raw 16 bytes from
 /// the wire. Immutable like the manifest, so it may cross actors too.
 NS_SWIFT_SENDABLE
-@interface LKChunkFrame : NSObject
+@interface HRLChunkFrame : NSObject
 @property (nonatomic, readonly, strong) NSData *fileId;
 @property (nonatomic, readonly) uint32_t index;
 @property (nonatomic, readonly, strong) NSData *payload;
@@ -52,7 +52,7 @@ NS_SWIFT_SENDABLE
 @end
 
 /// Stateless framing helpers over herald::frameChunk and herald::parseChunkFrame.
-@interface LKFileChunker : NSObject
+@interface HRLFileChunker : NSObject
 /// Frames `payload` as chunk `index` of `fileId`. Returns nil when fileId is
 /// not exactly 16 bytes (the core answers an empty vector, which cannot be a
 /// real frame: a real frame is always at least the 25-byte header).
@@ -62,25 +62,25 @@ NS_SWIFT_SENDABLE
 
 /// Parses a frame; nil for a wrong version byte, a truncated input, or a
 /// length field that does not exactly match the remaining bytes.
-+ (nullable LKChunkFrame *)parseFrame:(NSData *)frame NS_SWIFT_NAME(parse(frame:));
++ (nullable HRLChunkFrame *)parseFrame:(NSData *)frame NS_SWIFT_NAME(parse(frame:));
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
-/// Outcome of LKFileReassembler.addChunk.
-typedef NS_ENUM(NSInteger, LKAddResult) {
-    LKAddResultAccepted,
-    LKAddResultDuplicate,
-    LKAddResultUnexpected,
+/// Outcome of HRLFileReassembler.addChunk.
+typedef NS_ENUM(NSInteger, HRLAddResult) {
+    HRLAddResultAccepted,
+    HRLAddResultDuplicate,
+    HRLAddResultUnexpected,
 };
 
 /// herald::Reassembler — reassembles one file from its chunks. Chunks may
 /// arrive in any order; the assembled bytes are handed out only when every
 /// index is present AND the SHA-256 of the assembly equals the manifest
 /// digest (incomplete or corrupt yields nil, never wrong bytes).
-@interface LKFileReassembler : NSObject
-- (instancetype)initWithManifest:(LKFileManifest *)manifest NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init(manifest:));
+@interface HRLFileReassembler : NSObject
+- (instancetype)initWithManifest:(HRLFileManifest *)manifest NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init(manifest:));
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
@@ -89,7 +89,7 @@ typedef NS_ENUM(NSInteger, LKAddResult) {
 /// bytes stand; nothing changes). Unexpected: the index is at or beyond the
 /// manifest's chunkCount, or the payload size does not match the manifest's
 /// expectation for that index.
-- (LKAddResult)addChunkWithIndex:(uint32_t)index payload:(NSData *)payload NS_SWIFT_NAME(addChunk(index:payload:));
+- (HRLAddResult)addChunkWithIndex:(uint32_t)index payload:(NSData *)payload NS_SWIFT_NAME(addChunk(index:payload:));
 
 /// Payload bytes accepted so far; duplicates and rejects never count.
 @property (nonatomic, readonly) uint64_t receivedBytes;
@@ -105,7 +105,7 @@ typedef NS_ENUM(NSInteger, LKAddResult) {
 /// herald::AckTracker — tracks which chunks the receiver has acknowledged, so
 /// a sender resuming after a drop continues from the resume point: the first
 /// chunk index that has not been acknowledged.
-@interface LKAckTracker : NSObject
+@interface HRLAckTracker : NSObject
 
 /// Records that the receiver has chunk `index`. Duplicate acks (at or behind
 /// the resume point) change nothing; an ack ahead of a gap waits until the

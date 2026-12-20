@@ -15,10 +15,10 @@ import XCTest
 /// connection state: sends while offline throw, like the real client.
 final class SignalingSendingFake: SignalingSending, @unchecked Sendable {
     private let lock = NSLock()
-    private var recorded: [LKEnvelope] = []
+    private var recorded: [HRLEnvelope] = []
     private var online = true
 
-    func send(_ envelope: LKEnvelope) async throws {
+    func send(_ envelope: HRLEnvelope) async throws {
         let up: Bool = lock.withLock {
             online
         }
@@ -30,7 +30,7 @@ final class SignalingSendingFake: SignalingSending, @unchecked Sendable {
         }
     }
 
-    var envelopes: [LKEnvelope] {
+    var envelopes: [HRLEnvelope] {
         lock.withLock {
             recorded
         }

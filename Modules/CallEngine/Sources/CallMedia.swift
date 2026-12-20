@@ -10,7 +10,7 @@ import WebRTC
 
 /// The media selection of a call: audio-only or audio+video. The raw value
 /// matches the wire field of call.invite ("audio" / "video") so the call
-/// coordinator (Task 9) maps it directly to LKCallInvite.
+/// coordinator (Task 9) maps it directly to HRLCallInvite.
 public enum CallMedia: String, Sendable {
     case audio
     case video

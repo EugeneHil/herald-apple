@@ -1,5 +1,5 @@
 // P2PFileReceiver (Plan 4 Task 11): feeds inbound chunk frames into the
-// core's LKFileReassembler, filters by fileId, verifies the SHA-256 of the
+// core's HRLFileReassembler, filters by fileId, verifies the SHA-256 of the
 // reassembly (takeIfCompleteAndValid) and emits progress. Chunks may arrive
 // in any order; duplicates are re-acked and ignored; a full-size assembly
 // whose digest mismatches fails loudly instead of ever handing out bytes.
@@ -56,19 +56,19 @@ public actor P2PFileReceiver {
     public let progress: AsyncStream<TransferProgress>
 
     /// The manifest this receiver assembles against.
-    public let manifest: LKFileManifest
+    public let manifest: HRLFileManifest
 
     private let fileId: Data
-    private let reassembler: LKFileReassembler
+    private let reassembler: HRLFileReassembler
     private let progressContinuation: AsyncStream<TransferProgress>.Continuation
     private var stateValue: P2PReceiveState
     private var completedData: Data?
     private var duplicatesSeen = 0
 
-    public init(manifest: LKFileManifest, fileId: Data) {
+    public init(manifest: HRLFileManifest, fileId: Data) {
         self.manifest = manifest
         self.fileId = fileId
-        reassembler = LKFileReassembler(manifest: manifest)
+        reassembler = HRLFileReassembler(manifest: manifest)
         let (stream, continuation) = AsyncStream.makeStream(of: TransferProgress.self)
         progress = stream
         progressContinuation = continuation
@@ -90,7 +90,7 @@ public actor P2PFileReceiver {
     /// has arrived the assembly is digest-checked — a mismatch fails the
     /// transfer loudly, never emitting wrong bytes.
     public func handleFrame(_ data: Data) async -> P2PFrameOutcome {
-        guard let frame = LKFileChunker.parse(frame: data) else {
+        guard let frame = HRLFileChunker.parse(frame: data) else {
             return P2PFrameOutcome(kind: .invalidFrame, ackFrames: [])
         }
         guard frame.fileId == fileId else {

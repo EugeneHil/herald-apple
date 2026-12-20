@@ -169,13 +169,13 @@ public extension FileSending {
 /// The send seam for file.* envelopes — the real implementation forwards to
 /// SignalingClient; tests record.
 public protocol TransferSignaling: Sendable {
-    func send(_ envelope: LKEnvelope) async throws
+    func send(_ envelope: HRLEnvelope) async throws
 }
 
 /// The recording seam for completed transfers. The coordinator builds the
-/// full msg.send envelope (LKMsgSend + LKFileMeta, transport included); the
+/// full msg.send envelope (HRLMsgSend + HRLFileMeta, transport included); the
 /// production implementation (Task 9/12 composition) enqueues it in the
 /// outbox and sends it over Signaling so msg.stored files it with its seq.
 public protocol CompletedTransferRecording: Sendable {
-    func record(_ envelope: LKEnvelope) async
+    func record(_ envelope: HRLEnvelope) async
 }

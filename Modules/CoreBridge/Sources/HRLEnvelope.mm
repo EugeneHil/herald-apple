@@ -1,9 +1,9 @@
-// LKEnvelope implementation: Objective-C++ over herald::parseEnvelope and
+// HRLEnvelope implementation: Objective-C++ over herald::parseEnvelope and
 // herald::serialize (include/herald/envelope.hpp, submodule tag v0.1.0).
 // Total conversions only: every C++ error path returns an error value, and
 // no C++ exception ever escapes this file.
 
-#import "LKEnvelope.h"
+#import "HRLEnvelope.h"
 
 #include <exception>
 #include <string>
@@ -22,18 +22,18 @@ static NSString *NSStringFromStdString(const std::string &value) {
 
 // Readwrite class extensions and the private initializers: instances are
 // only created through the parsing entry points.
-@interface LKValidationError ()
+@interface HRLValidationError ()
 @property(nonatomic, copy, readwrite) NSString *path;
 @property(nonatomic, copy, readwrite) NSString *message;
 @end
 
-@interface LKParseResult ()
-@property(nonatomic, strong, readwrite, nullable) LKEnvelope *envelope;
-@property(nonatomic, copy, readwrite) NSArray<LKValidationError *> *errors;
+@interface HRLParseResult ()
+@property(nonatomic, strong, readwrite, nullable) HRLEnvelope *envelope;
+@property(nonatomic, copy, readwrite) NSArray<HRLValidationError *> *errors;
 @property(nonatomic, readwrite) BOOL unsupportedVersion;
 @end
 
-@interface LKEnvelope ()
+@interface HRLEnvelope ()
 @property(nonatomic, readwrite) NSInteger v;
 @property(nonatomic, readwrite) int64_t ts;
 @property(nonatomic, copy, readwrite) NSString *type;
@@ -42,7 +42,7 @@ static NSString *NSStringFromStdString(const std::string &value) {
 - (instancetype)initWithV:(NSInteger)v type:(NSString *)type id:(NSString *)identifier ts:(int64_t)ts bodyJSON:(NSString *)bodyJSON;
 @end
 
-@implementation LKValidationError
+@implementation HRLValidationError
 
 - (instancetype)initWithPath:(NSString *)path message:(NSString *)message {
   if ((self = [super init])) {
@@ -54,10 +54,10 @@ static NSString *NSStringFromStdString(const std::string &value) {
 
 @end
 
-@implementation LKParseResult
+@implementation HRLParseResult
 
-- (instancetype)initWithEnvelope:(nullable LKEnvelope *)envelope
-                          errors:(NSArray<LKValidationError *> *)errors
+- (instancetype)initWithEnvelope:(nullable HRLEnvelope *)envelope
+                          errors:(NSArray<HRLValidationError *> *)errors
               unsupportedVersion:(BOOL)unsupportedVersion {
   if ((self = [super init])) {
     _envelope = envelope;
@@ -69,7 +69,7 @@ static NSString *NSStringFromStdString(const std::string &value) {
 
 @end
 
-@implementation LKEnvelope
+@implementation HRLEnvelope
 
 - (instancetype)initWithV:(NSInteger)v
                      type:(NSString *)type
@@ -103,23 +103,23 @@ static NSString *NSStringFromStdString(const std::string &value) {
   }
 }
 
-+ (LKParseResult *)parseJSONString:(NSString *)jsonString {
++ (HRLParseResult *)parseJSONString:(NSString *)jsonString {
   const char *bytes = jsonString.UTF8String;
   const std::string input = bytes != nullptr ? std::string(bytes) : std::string();
 
   herald::ParseResult result = herald::parseEnvelope(input);
 
-  NSMutableArray<LKValidationError *> *errors = [NSMutableArray array];
+  NSMutableArray<HRLValidationError *> *errors = [NSMutableArray array];
   for (const herald::ValidationError &error : result.errors) {
-    LKValidationError *validationError = [[LKValidationError alloc]
+    HRLValidationError *validationError = [[HRLValidationError alloc]
         initWithPath:NSStringFromStdString(error.path)
              message:NSStringFromStdString(error.message)];
     [errors addObject:validationError];
   }
 
-  LKEnvelope *envelope = nil;
+  HRLEnvelope *envelope = nil;
   if (result.envelope.has_value()) {
-    envelope = [[LKEnvelope alloc]
+    envelope = [[HRLEnvelope alloc]
         initWithV:static_cast<NSInteger>(result.envelope->v)
              type:NSStringFromStdString(result.envelope->type)
                id:NSStringFromStdString(result.envelope->id)
@@ -127,7 +127,7 @@ static NSString *NSStringFromStdString(const std::string &value) {
          bodyJSON:NSStringFromStdString(result.envelope->body.dump())];
   }
 
-  LKParseResult *parsed = [[LKParseResult alloc]
+  HRLParseResult *parsed = [[HRLParseResult alloc]
       initWithEnvelope:envelope
                 errors:[errors copy]
     unsupportedVersion:result.unsupportedVersion];

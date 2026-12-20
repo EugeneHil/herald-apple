@@ -26,7 +26,7 @@ public struct ConversationView: View {
 
     public var body: some View {
         ScrollViewReader { proxy in
-            VStack(spacing: LKTokens.Spacing.s8) {
+            VStack(spacing: HRLTokens.Spacing.s8) {
                 if viewModel.showOfflineBanner {
                     Banner(message: "Offline — messages send when you are back")
                 }
@@ -36,7 +36,7 @@ public struct ConversationView: View {
                     // silently — the rehearsal's 6th finding's first fix
                     // did exactly that). v0.1 histories are small; revisit
                     // laziness only if they grow.
-                    VStack(alignment: .leading, spacing: LKTokens.Spacing.s12) {
+                    VStack(alignment: .leading, spacing: HRLTokens.Spacing.s12) {
                         ForEach(viewModel.rows) { row in
                             rowView(row)
                                 .id(row.id)
@@ -48,7 +48,7 @@ public struct ConversationView: View {
                                 .id(file.id)
                         }
                     }
-                    .padding(LKTokens.Spacing.s16)
+                    .padding(HRLTokens.Spacing.s16)
                 }
                 // Open at the newest message even before the first
                 // programmatic scroll lands.
@@ -94,22 +94,22 @@ public struct ConversationView: View {
     }
 
     private var sendBar: some View {
-        HStack(spacing: LKTokens.Spacing.s8) {
+        HStack(spacing: HRLTokens.Spacing.s8) {
             Button {
                 isPickingFile = true
             } label: {
                 Image(systemName: "paperclip")
                     .font(.title3)
-                    .padding(LKTokens.Spacing.s8)
+                    .padding(HRLTokens.Spacing.s8)
             }
             .accessibilityLabel("Attach file")
             TextField("Message", text: $viewModel.draft, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
-            LKButton(title: "Send") {
+            HRLButton(title: "Send") {
                 Task { await viewModel.send() }
             }
         }
-        .padding(LKTokens.Spacing.s12)
+        .padding(HRLTokens.Spacing.s12)
         .fileImporter(
             isPresented: $isPickingFile,
             allowedContentTypes: [.data],
@@ -123,7 +123,7 @@ public struct ConversationView: View {
     // MARK: - Files picked here
 
     private func outgoingView(_ file: OutgoingFile) -> some View {
-        VStack(alignment: .trailing, spacing: LKTokens.Spacing.s4) {
+        VStack(alignment: .trailing, spacing: HRLTokens.Spacing.s4) {
             FileBubble(
                 fileName: file.name,
                 sizeText: ByteCountFormatter().string(fromByteCount: file.size),
@@ -144,7 +144,7 @@ public struct ConversationView: View {
                 statusText("Sending…")
             }
         case .failed:
-            HStack(spacing: LKTokens.Spacing.s8) {
+            HStack(spacing: HRLTokens.Spacing.s8) {
                 statusText("Not sent")
                 if file.canSendViaServer {
                     Button("Send via server") {
@@ -171,7 +171,7 @@ public struct ConversationView: View {
     }
 
     private func rowView(_ row: ConversationRow) -> some View {
-        VStack(alignment: row.outgoing ? .trailing : .leading, spacing: LKTokens.Spacing.s4) {
+        VStack(alignment: row.outgoing ? .trailing : .leading, spacing: HRLTokens.Spacing.s4) {
             if let file = row.file {
                 // A tap opens the file: the copy this device has, or a
                 // server download first.

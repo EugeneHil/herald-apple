@@ -179,7 +179,7 @@ struct RootView: View {
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Settings")
-                    .padding(LKTokens.Spacing.s12)
+                    .padding(HRLTokens.Spacing.s12)
                 }
             }
             .sheet(isPresented: $settingsPresented) {
@@ -193,7 +193,7 @@ struct RootView: View {
                 root.deselect()
             } label: {
                 Label("Back", systemImage: "chevron.left")
-                    .padding(LKTokens.Spacing.s12)
+                    .padding(HRLTokens.Spacing.s12)
             }
             .buttonStyle(.borderless)
             .frame(maxWidth: .infinity, alignment: .leading)

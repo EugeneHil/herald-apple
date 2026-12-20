@@ -77,8 +77,8 @@ final class MessagingServiceTests: XCTestCase {
 
         let sent = signaling.envelopes
         XCTAssertEqual(sent.count, 1)
-        XCTAssertEqual(sent.first?.type, LKTypes.msgAckDelivered)
-        let ack = try? LKMsgAck.from(bodyJSON: sent.first?.bodyJSON ?? "")
+        XCTAssertEqual(sent.first?.type, HRLTypes.msgAckDelivered)
+        let ack = try? HRLMsgAck.from(bodyJSON: sent.first?.bodyJSON ?? "")
         XCTAssertEqual(ack?.conversation, conversation)
         XCTAssertEqual(ack?.uptoSeq, 7)
     }
@@ -104,7 +104,7 @@ final class MessagingServiceTests: XCTestCase {
         let store = try Fixtures.inMemoryStore()
         let service = makeService(store: store)
 
-        let meta = LKFileMeta(
+        let meta = HRLFileMeta(
             name: "photo.jpg", size: 2048, sha256: String(repeating: "ef", count: 32),
             transport: "server", fileId: "9a3c"
         )
@@ -133,7 +133,7 @@ final class MessagingServiceTests: XCTestCase {
         ))
 
         let ack = Fixtures.ackEnvelope(
-            type: LKTypes.msgAckRead,
+            type: HRLTypes.msgAckRead,
             conversation: conversation,
             uptoSeq: 4
         )
@@ -162,9 +162,9 @@ final class MessagingServiceTests: XCTestCase {
         await service.handle(.connected)
 
         let sent = signaling.envelopes
-        let syncs = sent.filter { $0.type == LKTypes.msgSync }
+        let syncs = sent.filter { $0.type == HRLTypes.msgSync }
         XCTAssertEqual(syncs.count, 1)
-        let body = try? LKMsgSync.from(bodyJSON: syncs.first?.bodyJSON ?? "")
+        let body = try? HRLMsgSync.from(bodyJSON: syncs.first?.bodyJSON ?? "")
         XCTAssertEqual(body?.conversation, conversation)
         XCTAssertEqual(body?.afterSeq, 2, "afterSeq is the highest contiguous seq")
     }
@@ -201,14 +201,14 @@ final class MessagingServiceTests: XCTestCase {
 
         signaling.setOnline(true)
         await service.handle(.connected)
-        XCTAssertEqual(signaling.types, [LKTypes.msgSend])
+        XCTAssertEqual(signaling.types, [HRLTypes.msgSend])
 
         // Reconnect re-attempts the still-unconfirmed send.
         signaling.setOnline(false)
         await service.handle(.disconnected(code: 1006))
         signaling.setOnline(true)
         await service.handle(.connected)
-        XCTAssertEqual(signaling.types, [LKTypes.msgSend, LKTypes.msgSend])
+        XCTAssertEqual(signaling.types, [HRLTypes.msgSend, HRLTypes.msgSend])
     }
 
     func test_outbox_stops_after_stored() async throws {
@@ -280,8 +280,8 @@ final class MessagingServiceTests: XCTestCase {
         XCTAssertEqual(ownReceipt?.read, false, "opening must not mark the peer as having read")
         XCTAssertEqual(ownReceipt?.delivered, false)
         let sent = signaling.envelopes
-        XCTAssertEqual(sent.first?.type, LKTypes.msgAckRead)
-        let body = try? LKMsgAck.from(bodyJSON: sent.first?.bodyJSON ?? "")
+        XCTAssertEqual(sent.first?.type, HRLTypes.msgAckRead)
+        let body = try? HRLMsgAck.from(bodyJSON: sent.first?.bodyJSON ?? "")
         XCTAssertEqual(body?.uptoSeq, 4)
     }
 
@@ -299,9 +299,9 @@ final class MessagingServiceTests: XCTestCase {
             }
         }
 
-        let presence = LKPresenceChanged(user: bob, online: true)
-        let presenceEnvelope = LKEnvelope(
-            v: 1, type: LKTypes.presenceChanged, id: "env-p", ts: 1000,
+        let presence = HRLPresenceChanged(user: bob, online: true)
+        let presenceEnvelope = HRLEnvelope(
+            v: 1, type: HRLTypes.presenceChanged, id: "env-p", ts: 1000,
             bodyJSON: presence.bodyJSON
         )
         await service.handle(.envelope(presenceEnvelope))

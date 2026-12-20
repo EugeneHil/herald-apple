@@ -15,15 +15,15 @@ import Signaling
 /// Records everything the coordinator sends; nothing ever leaves the test.
 final class FakeCallSignaling: CallSignalingSending, @unchecked Sendable {
     private let lock = NSLock()
-    private var sent: [LKEnvelope] = []
+    private var sent: [HRLEnvelope] = []
 
-    func send(_ envelope: LKEnvelope) async throws {
+    func send(_ envelope: HRLEnvelope) async throws {
         lock.withLock {
             sent.append(envelope)
         }
     }
 
-    var sentEnvelopes: [LKEnvelope] {
+    var sentEnvelopes: [HRLEnvelope] {
         lock.withLock { sent }
     }
 
@@ -31,7 +31,7 @@ final class FakeCallSignaling: CallSignalingSending, @unchecked Sendable {
         sentEnvelopes.map(\.type)
     }
 
-    func sentEnvelope(ofType type: String) -> LKEnvelope? {
+    func sentEnvelope(ofType type: String) -> HRLEnvelope? {
         sentEnvelopes.last { $0.type == type }
     }
 }

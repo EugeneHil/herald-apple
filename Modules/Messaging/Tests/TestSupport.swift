@@ -15,7 +15,7 @@ struct FakeOffline: Error {}
 /// connection state: sends while offline throw, like the real client.
 final class SignalingSendingFake: SignalingSending, @unchecked Sendable {
     private let lock = NSLock()
-    private var recorded: [LKEnvelope] = []
+    private var recorded: [HRLEnvelope] = []
     private var online = true
 
     func setOnline(_ up: Bool) {
@@ -24,7 +24,7 @@ final class SignalingSendingFake: SignalingSending, @unchecked Sendable {
         }
     }
 
-    func send(_ envelope: LKEnvelope) async throws {
+    func send(_ envelope: HRLEnvelope) async throws {
         let up: Bool = lock.withLock {
             online
         }
@@ -36,7 +36,7 @@ final class SignalingSendingFake: SignalingSending, @unchecked Sendable {
         }
     }
 
-    var envelopes: [LKEnvelope] {
+    var envelopes: [HRLEnvelope] {
         lock.withLock {
             recorded
         }
@@ -92,11 +92,11 @@ enum Fixtures {
         from: String,
         to: String,
         seq: Int64,
-        file: LKFileMeta? = nil,
+        file: HRLFileMeta? = nil,
         text: String = "hello",
         ts: Int64 = 1000
-    ) -> LKEnvelope {
-        let record = LKMessageRecord(
+    ) -> HRLEnvelope {
+        let record = HRLMessageRecord(
             identifier: identifier,
             from: from,
             to: to,
@@ -105,10 +105,10 @@ enum Fixtures {
             seq: seq,
             ts: ts
         )
-        let body = LKMsgDeliver(message: record)
-        return LKEnvelope(
+        let body = HRLMsgDeliver(message: record)
+        return HRLEnvelope(
             v: 1,
-            type: LKTypes.msgDeliver,
+            type: HRLTypes.msgDeliver,
             id: "env-\(identifier)",
             ts: ts,
             bodyJSON: body.bodyJSON
@@ -116,11 +116,11 @@ enum Fixtures {
     }
 
     /// A wire-format msg.stored confirming `identifier` with a server seq.
-    static func storedEnvelope(identifier: String, seq: Int64, ts: Int64 = 1000) -> LKEnvelope {
-        let body = LKMsgStored(identifier: identifier, seq: seq, ts: ts)
-        return LKEnvelope(
+    static func storedEnvelope(identifier: String, seq: Int64, ts: Int64 = 1000) -> HRLEnvelope {
+        let body = HRLMsgStored(identifier: identifier, seq: seq, ts: ts)
+        return HRLEnvelope(
             v: 1,
-            type: LKTypes.msgStored,
+            type: HRLTypes.msgStored,
             id: "env-stored-\(identifier)",
             ts: ts,
             bodyJSON: body.bodyJSON
@@ -128,11 +128,11 @@ enum Fixtures {
     }
 
     /// A wire-format msg.send body envelope (what the service enqueues).
-    static func sendEnvelope(messageId: String, to: String, text: String) -> LKEnvelope {
-        let body = LKMsgSend(identifier: messageId, to: to, text: text, file: nil)
-        return LKEnvelope(
+    static func sendEnvelope(messageId: String, to: String, text: String) -> HRLEnvelope {
+        let body = HRLMsgSend(identifier: messageId, to: to, text: text, file: nil)
+        return HRLEnvelope(
             v: 1,
-            type: LKTypes.msgSend,
+            type: HRLTypes.msgSend,
             id: "env-send-\(messageId)",
             ts: 1000,
             bodyJSON: body.bodyJSON
@@ -140,9 +140,9 @@ enum Fixtures {
     }
 
     /// A wire-format msg.ack-delivered / msg.ack-read envelope.
-    static func ackEnvelope(type: String, conversation: String, uptoSeq: Int64) -> LKEnvelope {
-        let body = LKMsgAck(conversation: conversation, uptoSeq: uptoSeq)
-        return LKEnvelope(
+    static func ackEnvelope(type: String, conversation: String, uptoSeq: Int64) -> HRLEnvelope {
+        let body = HRLMsgAck(conversation: conversation, uptoSeq: uptoSeq)
+        return HRLEnvelope(
             v: 1,
             type: type,
             id: "env-ack",

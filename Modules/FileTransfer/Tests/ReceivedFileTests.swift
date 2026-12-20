@@ -105,9 +105,9 @@ final class ReceivedFileCoordinatorTests: XCTestCase {
         let channel = LoopbackChannel()
         await receiver.attach(channel: channel, for: callId)
         _ = try await sender.sendFile(fileURL: url, callId: callId, peer: "bob", channel: channel)
-        let offer = try XCTUnwrap(senderSignaling.envelopesOfType(LKTypes.fileOffer).first)
+        let offer = try XCTUnwrap(senderSignaling.envelopesOfType(HRLTypes.fileOffer).first)
         await receiver.handle(.envelope(offer))
-        let accept = try XCTUnwrap(receiverSignaling.envelopesOfType(LKTypes.fileAccept).first)
+        let accept = try XCTUnwrap(receiverSignaling.envelopesOfType(HRLTypes.fileAccept).first)
         await sender.handle(.envelope(accept))
         let pump = Task {
             for await frame in channel.frames {

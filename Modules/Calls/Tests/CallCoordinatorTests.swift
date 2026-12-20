@@ -1,6 +1,6 @@
 // CallCoordinator tests (Plan 4 Task 9 / LNK-35): the fourteen plan-named
 // behaviors, wired through the real bridge machine — every transition goes
-// through LKCallStateMachine and the machine's effects are the only
+// through HRLCallStateMachine and the machine's effects are the only
 // outputs. Fakes cover signaling, engine, reporting, incoming source,
 // network, uploads and timers (FakeWorld.swift).
 
@@ -22,8 +22,8 @@ final class CallCoordinatorTests: XCTestCase {
         try await fixture.startOutgoingCall(peer: "anna", media: .audio)
 
         // LocalInvite's SendMessage effect reaches the wire as call.invite.
-        let invite = try XCTUnwrap(fixture.signaling.sentEnvelope(ofType: LKTypes.callInvite))
-        let body = try XCTUnwrap(LKCallInvite.from(bodyJSON: invite.bodyJSON))
+        let invite = try XCTUnwrap(fixture.signaling.sentEnvelope(ofType: HRLTypes.callInvite))
+        let body = try XCTUnwrap(HRLCallInvite.from(bodyJSON: invite.bodyJSON))
         XCTAssertEqual(body.to, "anna")
         XCTAssertEqual(body.media, CallMedia.audio.rawValue)
         XCTAssertEqual(body.callId, "zz11")
@@ -52,8 +52,8 @@ final class CallCoordinatorTests: XCTestCase {
         XCTAssertEqual(fixture.reporting.incoming, [.init(callId: "c1", peer: "bob", video: false)])
         XCTAssertEqual(fixture.reporting.stopRingingCount, 1)
         // The callee's accept rode the wire for the same call id.
-        let accept = try XCTUnwrap(fixture.signaling.sentEnvelope(ofType: LKTypes.callAccept))
-        XCTAssertEqual(try LKCallRef.from(bodyJSON: accept.bodyJSON).callId, "c1")
+        let accept = try XCTUnwrap(fixture.signaling.sentEnvelope(ofType: HRLTypes.callAccept))
+        XCTAssertEqual(try HRLCallRef.from(bodyJSON: accept.bodyJSON).callId, "c1")
         // The callee's engine answered after preparing for the invited media.
         XCTAssertEqual(fixture.engine.prepared, [.audio])
         XCTAssertEqual(fixture.engine.acceptCount, 1)
@@ -73,7 +73,7 @@ final class CallCoordinatorTests: XCTestCase {
         let fixture = await makeFixture(test: self)
         try await fixture.makeActiveCall(callId: "c1")
 
-        fixture.simulateEnvelope(callEndEnvelope(type: LKTypes.callHangup, callId: "c1"))
+        fixture.simulateEnvelope(callEndEnvelope(type: HRLTypes.callHangup, callId: "c1"))
 
         try await waitUntil("the end-of-call report is uploaded") {
             fixture.uploader.posts.count == 1
@@ -97,7 +97,7 @@ final class CallCoordinatorTests: XCTestCase {
         let fixture = await makeFixture(test: self)
         try await fixture.startOutgoingCall(peer: "anna")
 
-        fixture.simulateEnvelope(callEndEnvelope(type: LKTypes.callBusy, callId: "zz11"))
+        fixture.simulateEnvelope(callEndEnvelope(type: HRLTypes.callBusy, callId: "zz11"))
 
         let ended = try await fixture.nextState(where: { $0.kind == .ended }, description: "an ended state")
         XCTAssertEqual(ended?.endReason, .busy)
@@ -203,7 +203,7 @@ final class CallCoordinatorTests: XCTestCase {
             fixture.engine.restartIceCount == 1
         }
         try await waitUntil("the restarted offer is sent") {
-            fixture.signaling.sentTypes.contains(LKTypes.callOffer)
+            fixture.signaling.sentTypes.contains(HRLTypes.callOffer)
         }
         // The adaptation policy's plan rides the same input (cellular cap).
         XCTAssertEqual(fixture.engine.bitratePlans, [BitratePlan(maxVideoBitrateBps: 500_000)])
@@ -243,10 +243,10 @@ final class CallCoordinatorTests: XCTestCase {
 
         await fixture.coordinator.hangup()
 
-        XCTAssertEqual(fixture.signaling.sentTypes.last, LKTypes.callHangup)
+        XCTAssertEqual(fixture.signaling.sentTypes.last, HRLTypes.callHangup)
         XCTAssertTrue(fixture.engine.channelSends.isEmpty)
-        let hangup = try XCTUnwrap(fixture.signaling.sentEnvelope(ofType: LKTypes.callHangup))
-        XCTAssertEqual(try LKCallEnd.from(bodyJSON: hangup.bodyJSON).callId, "c1")
+        let hangup = try XCTUnwrap(fixture.signaling.sentEnvelope(ofType: HRLTypes.callHangup))
+        XCTAssertEqual(try HRLCallEnd.from(bodyJSON: hangup.bodyJSON).callId, "c1")
     }
 
     // MARK: Plan test 11: glare
@@ -261,10 +261,10 @@ final class CallCoordinatorTests: XCTestCase {
         fixture.source.yield(IncomingCall(callId: "aa00", peer: "bob", video: false))
 
         try await waitUntil("our call is withdrawn with call.cancel") {
-            fixture.signaling.sentTypes.contains(LKTypes.callCancel)
+            fixture.signaling.sentTypes.contains(HRLTypes.callCancel)
         }
-        let cancelled = try XCTUnwrap(fixture.signaling.sentEnvelope(ofType: LKTypes.callCancel))
-        XCTAssertEqual(try LKCallEnd.from(bodyJSON: cancelled.bodyJSON).callId, "zz11")
+        let cancelled = try XCTUnwrap(fixture.signaling.sentEnvelope(ofType: HRLTypes.callCancel))
+        XCTAssertEqual(try HRLCallEnd.from(bodyJSON: cancelled.bodyJSON).callId, "zz11")
         XCTAssertEqual(fixture.reporting.incoming.last, .init(callId: "aa00", peer: "bob", video: false))
         let incomingState = fixture.coordinator.currentState
         XCTAssertEqual(incomingState.kind, .incomingRinging)
@@ -283,9 +283,9 @@ final class CallCoordinatorTests: XCTestCase {
 
         // A foreign hangup on the signaling path and one over the channel:
         // the machine ignores both (they address another call).
-        fixture.simulateEnvelope(callEndEnvelope(type: LKTypes.callHangup, callId: "other"))
+        fixture.simulateEnvelope(callEndEnvelope(type: HRLTypes.callHangup, callId: "other"))
         fixture.engine.fireDataChannelMessage(
-            Data(callEndEnvelope(type: LKTypes.callHangup, callId: "also-other").wireJSON.utf8)
+            Data(callEndEnvelope(type: HRLTypes.callHangup, callId: "also-other").wireJSON.utf8)
         )
 
         try await Task.sleep(nanoseconds: 100_000_000)

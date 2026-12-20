@@ -2,9 +2,9 @@
 // module (the only Swift<->C++ seam in the repo). Import order puts the
 // leaf headers first so each wrapper's dependencies are already declared.
 
-#import "LKTypes.h"
-#import "LKFileTransfer.h"
-#import "LKEnvelope.h"
-#import "LKMessages.h"
-#import "LKConversationHistory.h"
-#import "LKCallStateMachine.h"
+#import "HRLTypes.h"
+#import "HRLFileTransfer.h"
+#import "HRLEnvelope.h"
+#import "HRLMessages.h"
+#import "HRLConversationHistory.h"
+#import "HRLCallStateMachine.h"
