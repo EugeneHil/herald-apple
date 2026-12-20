@@ -83,6 +83,9 @@ First release (v0.1): a small product with production‑grade architecture, aime
 
 ### 4.1 Repositories and modules
 - `herald-core` — C++17 core + design tokens (§4.2, §4.8).
+
+Note 2026-12-20: both `herald-server` and `herald-apple` pin the `herald-core` submodule to a herald-core `develop` commit, not to a tag as the two bullets below record; the next tag is the owner's release decision. The current pins are the "Submodule" bullet of the herald-server `CLAUDE.md` and the "Core" bullet of the herald-apple `CLAUDE.md`.
+
 - `herald-server` — signaling/messaging server and CLI (§4.5); `herald-core` as a git submodule pinned to a tag.
 - `herald-apple` — one Tuist workspace for the iOS and macOS apps (§4.3); `herald-core` as a git submodule pinned to a tag. This document lives in `herald-apple/docs/superpowers/specs/`; the other repos link to it from their README.
 

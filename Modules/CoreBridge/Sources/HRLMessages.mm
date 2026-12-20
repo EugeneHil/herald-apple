@@ -1,9 +1,9 @@
 // HRLMessages implementation: Objective-C++ over the typed bodies in
-// include/herald/messages.hpp (submodule tag v0.1.0). Building uses the core's
-// toBody() (canonical JSON); reading uses the core's fromBody() with its
-// ValidationError paths surfaced through NSError userInfo. Total conversions
-// only: every C++ error path returns nil + an error value, and no C++
-// exception ever escapes this file.
+// include/herald/messages.hpp (pinned herald-core `develop` commit). Building
+// uses the core's toBody() (canonical JSON); reading uses the core's fromBody()
+// with its ValidationError paths surfaced through NSError userInfo. Total
+// conversions only: every C++ error path returns nil + an error value, and no
+// C++ exception ever escapes this file.
 
 #import "HRLMessages.h"
 

@@ -1,5 +1,6 @@
 // HRLEnvelope implementation: Objective-C++ over herald::parseEnvelope and
-// herald::serialize (include/herald/envelope.hpp, submodule tag v0.1.0).
+// herald::serialize (include/herald/envelope.hpp, pinned herald-core
+// `develop` commit).
 // Total conversions only: every C++ error path returns an error value, and
 // no C++ exception ever escapes this file.
 

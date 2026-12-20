@@ -1,6 +1,6 @@
 // HRLCallStateMachine implementation: Objective-C++ over herald::applyEvent
-// (include/herald/call_state_machine.hpp, submodule tag v0.1.0). Total
-// conversions only; no C++ exception ever escapes this file.
+// (include/herald/call_state_machine.hpp, pinned herald-core `develop`
+// commit). Total conversions only; no C++ exception ever escapes this file.
 
 #import "HRLCallStateMachine.h"
 
