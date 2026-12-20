@@ -1,5 +1,6 @@
 // HRLConversationHistory implementation: Objective-C++ over
-// herald::ConversationHistory (include/herald/sync.hpp, submodule tag v0.1.0).
+// herald::ConversationHistory (include/herald/sync.hpp, pinned herald-core
+// `develop` commit).
 // Total conversions only; no C++ exception ever escapes this file.
 
 #import "HRLConversationHistory.h"

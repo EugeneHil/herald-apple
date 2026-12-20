@@ -54,7 +54,7 @@
 - [ ] **Step 2: Run** — `mise exec -- tuist generate` then test the CoreBridge schemes (iOS simulator + macOS) → Expected: FAIL (no workspace/targets).
   - No commit message records the failing run; left unticked.
 - [x] **Step 3: Implement the skeleton** — `git submodule add https://github.com/EugeneHil/herald-core.git external/herald-core`, checkout `v0.1.0`; `.mise.toml`; `Workspace.swift` + `Project.swift` (apps boot to a placeholder SwiftUI screen; `CoreBridge` with the minimal `LKEnvelope` wrapper; SPM packages WebRTC 155.0.0 exact + GRDB declared now, unused until their tasks); `Scripts/build-core.sh`; lint configs.
-  - As shipped: Submodule pinned at tag v0.1.0 then; today external/herald-core is pinned to develop b9360df (re-pinned in #34 and #39).
+  - As shipped: Submodule pinned at tag v0.1.0 then; today external/herald-core is pinned to a herald-core develop commit (re-pinned in #34, #39 and #45); the current pin is the "Core" bullet in `CLAUDE.md`.
 - [x] **Step 4: Run** — both CoreBridge test targets PASS; `Scripts/ci-local.sh` green.
 - [x] **Step 5: Write ADR-0004** and append the stack section to `CLAUDE.md` (tuist commands, `Scripts/build-core.sh`, submodule update, lint, ADR-0004 pointer).
 - [x] **Step 6: Commit and PR** — branch `feature/LNK-27-workspace-core`; `git add -A && git commit -m "build: Tuist workspace with herald-core submodule and pinned dependencies"`; PR to `develop`.

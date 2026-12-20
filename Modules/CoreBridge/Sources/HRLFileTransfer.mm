@@ -1,6 +1,7 @@
 // HRLFileTransfer implementation: Objective-C++ over herald::makeManifest,
 // herald::frameChunk, herald::parseChunkFrame, herald::Reassembler and
-// herald::AckTracker (include/herald/file_transfer.hpp, submodule tag v0.1.0).
+// herald::AckTracker (include/herald/file_transfer.hpp, pinned herald-core
+// `develop` commit).
 // Total conversions only: every C++ error path returns nil, and no C++
 // exception ever escapes this file.
 

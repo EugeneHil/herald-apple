@@ -1,7 +1,7 @@
 // HRLTypes implementation: every getter reads the matching kType* constant
-// from include/herald/messages.hpp (submodule tag v0.1.0). A class-property
-// interface needs an implementation translation unit, so this file exists
-// next to the plan's HRLTypes.h.
+// from include/herald/messages.hpp (pinned herald-core `develop` commit). A
+// class-property interface needs an implementation translation unit, so this
+// file exists next to the plan's HRLTypes.h.
 
 #import "HRLTypes.h"
 
