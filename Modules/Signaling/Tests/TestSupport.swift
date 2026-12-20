@@ -329,8 +329,8 @@ func makeWire(type: String, version: Int = 1, body: String = "{}", id: String = 
 }
 
 /// An outgoing envelope built through the CoreBridge surface.
-func makeEnvelope(type: String, body: String = "{}") -> LKEnvelope {
-    LKEnvelope(v: 1, type: type, id: "client-1", ts: 1_792_877_416_123, bodyJSON: body)
+func makeEnvelope(type: String, body: String = "{}") -> HRLEnvelope {
+    HRLEnvelope(v: 1, type: type, id: "client-1", ts: 1_792_877_416_123, bodyJSON: body)
 }
 
 extension XCTestCase {

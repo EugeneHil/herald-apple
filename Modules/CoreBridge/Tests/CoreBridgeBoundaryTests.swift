@@ -15,19 +15,19 @@ final class CoreBridgeBoundaryTests: XCTestCase {
         // fine, so the typed body accessor is where "body.sdp" must appear.
         let wire =
             #"{"v":1,"type":"call.offer","id":"6f1c","ts":1792877416123,"body":{"callId":"c7a2","to":"anna","media":"video"}}"#
-        let parsed = LKEnvelope.parse(jsonString: wire)
+        let parsed = HRLEnvelope.parse(jsonString: wire)
         let envelope = try XCTUnwrap(parsed.envelope, "envelope-level fields are valid")
         XCTAssertTrue(parsed.errors.isEmpty)
 
-        XCTAssertThrowsError(try LKCallSdp.from(bodyJSON: envelope.bodyJSON)) { error in
+        XCTAssertThrowsError(try HRLCallSdp.from(bodyJSON: envelope.bodyJSON)) { error in
             let userInfo = (error as NSError).userInfo
-            XCTAssertEqual(userInfo[LKBodyErrorPathKey] as? String, "body.sdp", "the error must carry its JSON path")
-            XCTAssertEqual(userInfo[LKBodyErrorMessageKey] as? String, "missing", "the error must carry its message")
+            XCTAssertEqual(userInfo[HRLBodyErrorPathKey] as? String, "body.sdp", "the error must carry its JSON path")
+            XCTAssertEqual(userInfo[HRLBodyErrorMessageKey] as? String, "missing", "the error must carry its message")
         }
     }
 
     func test_unsupported_version_flagged() {
-        let parsed = LKEnvelope.parse(
+        let parsed = HRLEnvelope.parse(
             jsonString: #"{"v":2,"type":"session.ping","id":"6f1c","ts":1792877416123,"body":{}}"#
         )
         XCTAssertNil(parsed.envelope, "v != 1 must not parse into an envelope")
@@ -39,8 +39,8 @@ final class CoreBridgeBoundaryTests: XCTestCase {
     // MARK: - Call state machine
 
     func test_outgoing_happy_path_effects() {
-        let machine = LKCallStateMachine(state: .idle())
-        let effects = machine.apply(event: LKCallEvent(kind: .localInvite, callId: "c7a2", peer: "anna", video: false))
+        let machine = HRLCallStateMachine(state: .idle())
+        let effects = machine.apply(event: HRLCallEvent(kind: .localInvite, callId: "c7a2", peer: "anna", video: false))
 
         XCTAssertEqual(machine.state.kind, .outgoingRinging)
         XCTAssertEqual(machine.state.callId, "c7a2")
@@ -48,54 +48,54 @@ final class CoreBridgeBoundaryTests: XCTestCase {
         XCTAssertFalse(machine.state.video)
         XCTAssertEqual(machine.state.endReason, .normal)
         XCTAssertEqual(effects.map(\.kind), [.sendMessage, .startTimer])
-        XCTAssertEqual(effects[0].messageType, LKTypes.callInvite)
+        XCTAssertEqual(effects[0].messageType, HRLTypes.callInvite)
         XCTAssertEqual(effects[1].timeoutMs, 45000, "the ring budget is 45 s (kRingTimeoutMs)")
     }
 
     func test_glare_smaller_call_id_survives() {
         // Our outgoing call carries the larger id: the peer's smaller call id
         // wins and we take their call as incoming after withdrawing ours.
-        let loser = LKCallStateMachine(
-            state: LKCallState(kind: .outgoingRinging, callId: "zz11", peer: "anna", video: false, endReason: .normal)
+        let loser = HRLCallStateMachine(
+            state: HRLCallState(kind: .outgoingRinging, callId: "zz11", peer: "anna", video: false, endReason: .normal)
         )
-        let withdrawEffects = loser.apply(event: LKCallEvent(kind: .remoteInvite, callId: "aa00", peer: "bob", video: false))
+        let withdrawEffects = loser.apply(event: HRLCallEvent(kind: .remoteInvite, callId: "aa00", peer: "bob", video: false))
 
         XCTAssertEqual(loser.state.kind, .incomingRinging)
         XCTAssertEqual(loser.state.callId, "aa00")
         XCTAssertEqual(loser.state.peer, "bob")
         XCTAssertEqual(withdrawEffects.map(\.kind), [.sendMessage, .startRinging, .reportIncoming, .cancelTimer, .startTimer])
-        XCTAssertEqual(withdrawEffects.first?.messageType, LKTypes.callCancel)
+        XCTAssertEqual(withdrawEffects.first?.messageType, HRLTypes.callCancel)
 
         // And the mirror case: our smaller id survives; the peer hears busy.
-        let survivor = LKCallStateMachine(
-            state: LKCallState(kind: .outgoingRinging, callId: "aa00", peer: "anna", video: false, endReason: .normal)
+        let survivor = HRLCallStateMachine(
+            state: HRLCallState(kind: .outgoingRinging, callId: "aa00", peer: "anna", video: false, endReason: .normal)
         )
-        let busyEffects = survivor.apply(event: LKCallEvent(kind: .remoteInvite, callId: "zz11", peer: "bob", video: false))
+        let busyEffects = survivor.apply(event: HRLCallEvent(kind: .remoteInvite, callId: "zz11", peer: "bob", video: false))
 
         XCTAssertEqual(survivor.state.kind, .outgoingRinging)
         XCTAssertEqual(survivor.state.callId, "aa00")
         XCTAssertEqual(busyEffects.map(\.kind), [.sendMessage])
-        XCTAssertEqual(busyEffects.first?.messageType, LKTypes.callBusy)
+        XCTAssertEqual(busyEffects.first?.messageType, HRLTypes.callBusy)
     }
 
     func test_no_effects_after_ended() {
-        let machine = LKCallStateMachine(
-            state: LKCallState(kind: .ended, callId: "c7a2", peer: "anna", video: false, endReason: .normal)
+        let machine = HRLCallStateMachine(
+            state: HRLCallState(kind: .ended, callId: "c7a2", peer: "anna", video: false, endReason: .normal)
         )
         XCTAssertTrue(
-            machine.apply(event: LKCallEvent(kind: .remoteHangup, callId: "c7a2", peer: "anna", video: false)).isEmpty,
+            machine.apply(event: HRLCallEvent(kind: .remoteHangup, callId: "c7a2", peer: "anna", video: false)).isEmpty,
             "remoteHangup must produce no effects after Ended"
         )
         XCTAssertTrue(
-            machine.apply(event: LKCallEvent(kind: .localHangup, callId: "c7a2", peer: "anna", video: false)).isEmpty,
+            machine.apply(event: HRLCallEvent(kind: .localHangup, callId: "c7a2", peer: "anna", video: false)).isEmpty,
             "localHangup must produce no effects after Ended"
         )
         XCTAssertTrue(
-            machine.apply(event: LKCallEvent(kind: .iceConnected, callId: "c7a2", peer: "", video: false)).isEmpty,
+            machine.apply(event: HRLCallEvent(kind: .iceConnected, callId: "c7a2", peer: "", video: false)).isEmpty,
             "iceConnected must produce no effects after Ended"
         )
         XCTAssertTrue(
-            machine.apply(event: LKCallEvent(kind: .remoteInvite, callId: "aa00", peer: "bob", video: false)).isEmpty,
+            machine.apply(event: HRLCallEvent(kind: .remoteInvite, callId: "aa00", peer: "bob", video: false)).isEmpty,
             "a new remoteInvite must produce no effects after Ended"
         )
         XCTAssertEqual(machine.state.kind, .ended, "Ended is terminal")
@@ -104,17 +104,17 @@ final class CoreBridgeBoundaryTests: XCTestCase {
     }
 
     func test_events_for_other_call_ignored() {
-        let machine = LKCallStateMachine(
-            state: LKCallState(kind: .active, callId: "c7a2", peer: "anna", video: false, endReason: .normal)
+        let machine = HRLCallStateMachine(
+            state: HRLCallState(kind: .active, callId: "c7a2", peer: "anna", video: false, endReason: .normal)
         )
 
-        let foreign = machine.apply(event: LKCallEvent(kind: .remoteHangup, callId: "other", peer: "anna", video: false))
+        let foreign = machine.apply(event: HRLCallEvent(kind: .remoteHangup, callId: "other", peer: "anna", video: false))
         XCTAssertTrue(foreign.isEmpty)
         XCTAssertEqual(machine.state.kind, .active)
         XCTAssertEqual(machine.state.callId, "c7a2")
 
         // An empty callId addresses no call at all.
-        let empty = machine.apply(event: LKCallEvent(kind: .remoteHangup, callId: "", peer: "anna", video: false))
+        let empty = machine.apply(event: HRLCallEvent(kind: .remoteHangup, callId: "", peer: "anna", video: false))
         XCTAssertTrue(empty.isEmpty)
         XCTAssertEqual(machine.state.kind, .active)
     }
@@ -125,16 +125,16 @@ final class CoreBridgeBoundaryTests: XCTestCase {
         let fileId = Data((0 ..< 16).map { UInt8($0) })
         let payload = Data("hello herald".utf8)
 
-        let frame = try XCTUnwrap(LKFileChunker.frameChunk(fileId: fileId, index: 3, payload: payload))
-        let parsed = try XCTUnwrap(LKFileChunker.parse(frame: frame))
+        let frame = try XCTUnwrap(HRLFileChunker.frameChunk(fileId: fileId, index: 3, payload: payload))
+        let parsed = try XCTUnwrap(HRLFileChunker.parse(frame: frame))
         XCTAssertEqual(parsed.fileId, fileId)
         XCTAssertEqual(parsed.index, 3)
         XCTAssertEqual(parsed.payload, payload)
 
         // A fileId that is not 16 raw bytes cannot be framed.
-        XCTAssertNil(LKFileChunker.frameChunk(fileId: Data(repeating: 0, count: 15), index: 0, payload: payload))
+        XCTAssertNil(HRLFileChunker.frameChunk(fileId: Data(repeating: 0, count: 15), index: 0, payload: payload))
         // Truncated frames are rejected: the length field must match exactly.
-        XCTAssertNil(LKFileChunker.parse(frame: Data(frame.prefix(frame.count - 1))))
+        XCTAssertNil(HRLFileChunker.parse(frame: Data(frame.prefix(frame.count - 1))))
     }
 
     func test_reassembler_corrupt_payload_fails() {
@@ -143,11 +143,11 @@ final class CoreBridgeBoundaryTests: XCTestCase {
         // stored, but the digest check must never hand out wrong bytes.
         let content = Data("herald".utf8)
         let digest = SHA256.hash(data: content).map { String(format: "%02x", $0) }.joined()
-        let manifest = LKFileManifest.make(name: "hello.txt", size: 6, sha256Hex: digest, chunkSize: 4)
+        let manifest = HRLFileManifest.make(name: "hello.txt", size: 6, sha256Hex: digest, chunkSize: 4)
         XCTAssertEqual(manifest.chunkCount, 2)
         XCTAssertEqual(manifest.chunkSize, 4)
 
-        let reassembler = LKFileReassembler(manifest: manifest)
+        let reassembler = HRLFileReassembler(manifest: manifest)
         XCTAssertEqual(reassembler.addChunk(index: 0, payload: Data("hera".utf8)), .accepted)
         XCTAssertEqual(
             reassembler.addChunk(index: 1, payload: Data("ld?".utf8)),
@@ -163,7 +163,7 @@ final class CoreBridgeBoundaryTests: XCTestCase {
         XCTAssertNil(reassembler.takeIfCompleteAndValid())
 
         // A clean assembly over the same manifest does complete.
-        let clean = LKFileReassembler(manifest: manifest)
+        let clean = HRLFileReassembler(manifest: manifest)
         XCTAssertEqual(clean.addChunk(index: 1, payload: Data("ld".utf8)), .accepted)
         XCTAssertEqual(clean.addChunk(index: 0, payload: Data("hera".utf8)), .accepted)
         XCTAssertEqual(clean.takeIfCompleteAndValid(), content)
@@ -176,7 +176,7 @@ final class CoreBridgeBoundaryTests: XCTestCase {
     }
 
     func test_ack_tracker_resume_point() {
-        let tracker = LKAckTracker()
+        let tracker = HRLAckTracker()
         XCTAssertEqual(tracker.nextToSend, 0)
 
         tracker.ack(index: 0)
@@ -196,12 +196,12 @@ final class CoreBridgeBoundaryTests: XCTestCase {
 
     // MARK: - Conversation history
 
-    private func record(id: String, seq: Int64, timestamp: Int64 = 100) -> LKMessageRecord {
-        LKMessageRecord(identifier: id, from: "anna", to: "bob", text: "hi \(seq)", file: nil, seq: seq, ts: timestamp)
+    private func record(id: String, seq: Int64, timestamp: Int64 = 100) -> HRLMessageRecord {
+        HRLMessageRecord(identifier: id, from: "anna", to: "bob", text: "hi \(seq)", file: nil, seq: seq, ts: timestamp)
     }
 
     func test_history_orders_by_seq() {
-        let history = LKConversationHistory()
+        let history = HRLConversationHistory()
         XCTAssertTrue(history.add(record(id: "m3", seq: 3)))
         XCTAssertTrue(history.add(record(id: "m1", seq: 1)))
         XCTAssertTrue(history.add(record(id: "m2", seq: 2)))
@@ -212,7 +212,7 @@ final class CoreBridgeBoundaryTests: XCTestCase {
     }
 
     func test_history_receipts_never_regress() throws {
-        let history = LKConversationHistory()
+        let history = HRLConversationHistory()
         for seq in 1 ... 5 {
             XCTAssertTrue(history.add(record(id: "m\(seq)", seq: Int64(seq))))
         }
@@ -238,7 +238,7 @@ final class CoreBridgeBoundaryTests: XCTestCase {
     }
 
     func test_history_gap_detected() {
-        let history = LKConversationHistory()
+        let history = HRLConversationHistory()
         XCTAssertFalse(history.hasGapAfter(0), "an empty history has no gap")
 
         XCTAssertTrue(history.add(record(id: "m1", seq: 1)))

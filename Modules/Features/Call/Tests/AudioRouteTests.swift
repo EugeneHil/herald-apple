@@ -262,7 +262,7 @@
             await context.viewModel.accept()
 
             try await waitUntil("the call.accept envelope is sent") {
-                context.signaling.sentTypes.contains(LKTypes.callAccept)
+                context.signaling.sentTypes.contains(HRLTypes.callAccept)
             }
             try await waitUntil("the state moves past ringing") {
                 context.viewModel.state.kind != .incomingRinging
@@ -278,7 +278,7 @@
             await context.viewModel.reject()
 
             try await waitUntil("the call.reject envelope is sent") {
-                context.signaling.sentTypes.contains(LKTypes.callReject)
+                context.signaling.sentTypes.contains(HRLTypes.callReject)
             }
             try await waitUntil("the rejected call ends") {
                 context.viewModel.state.kind == .idle

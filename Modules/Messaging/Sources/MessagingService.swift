@@ -36,7 +36,7 @@ public enum MessagingEvent: Sendable, Equatable {
 /// The send seam — the real implementation forwards to SignalingClient;
 /// tests record.
 public protocol SignalingSending: Sendable {
-    func send(_ envelope: LKEnvelope) async throws
+    func send(_ envelope: HRLEnvelope) async throws
 }
 
 public actor MessagingService {
@@ -101,28 +101,28 @@ public actor MessagingService {
             guard await store.hasGap(conversation: conversation) else { continue }
             let afterSeq = await store.highestContiguousSeq(conversation: conversation)
             await send(
-                LKMsgSync(conversation: conversation, afterSeq: afterSeq),
-                type: LKTypes.msgSync
+                HRLMsgSync(conversation: conversation, afterSeq: afterSeq),
+                type: HRLTypes.msgSync
             )
         }
     }
 
-    private func handle(_ envelope: LKEnvelope) async {
+    private func handle(_ envelope: HRLEnvelope) async {
         switch envelope.type {
-        case LKTypes.msgDeliver:
+        case HRLTypes.msgDeliver:
             await handleDeliver(envelope)
-        case LKTypes.msgAckDelivered:
+        case HRLTypes.msgAckDelivered:
             await handleAck(envelope) { conversation, upto in
                 await self.store.markPeerDelivered(conversation: conversation, uptoSeq: upto)
             }
-        case LKTypes.msgAckRead:
+        case HRLTypes.msgAckRead:
             await handleAck(envelope) { conversation, upto in
                 await self.store.markPeerRead(conversation: conversation, uptoSeq: upto)
             }
-        case LKTypes.msgStored:
+        case HRLTypes.msgStored:
             await handleStored(envelope)
-        case LKTypes.presenceChanged:
-            guard let body = try? LKPresenceChanged.from(bodyJSON: envelope.bodyJSON) else {
+        case HRLTypes.presenceChanged:
+            guard let body = try? HRLPresenceChanged.from(bodyJSON: envelope.bodyJSON) else {
                 return
             }
             eventsContinuation.yield(.presenceChanged(user: body.user, online: body.online))
@@ -131,8 +131,8 @@ public actor MessagingService {
         }
     }
 
-    private func handleDeliver(_ envelope: LKEnvelope) async {
-        guard let body = try? LKMsgDeliver.from(bodyJSON: envelope.bodyJSON) else {
+    private func handleDeliver(_ envelope: HRLEnvelope) async {
+        guard let body = try? HRLMsgDeliver.from(bodyJSON: envelope.bodyJSON) else {
             return
         }
         let record = body.message
@@ -151,26 +151,26 @@ public actor MessagingService {
         }
         eventsContinuation.yield(.messageStored(message))
         await send(
-            LKMsgAck(conversation: message.conversation, uptoSeq: record.seq),
-            type: LKTypes.msgAckDelivered
+            HRLMsgAck(conversation: message.conversation, uptoSeq: record.seq),
+            type: HRLTypes.msgAckDelivered
         )
     }
 
     private func handleAck(
-        _ envelope: LKEnvelope,
+        _ envelope: HRLEnvelope,
         apply: (String, Int64) async -> Void
     ) async {
-        guard let body = try? LKMsgAck.from(bodyJSON: envelope.bodyJSON) else {
+        guard let body = try? HRLMsgAck.from(bodyJSON: envelope.bodyJSON) else {
             return
         }
         await apply(body.conversation, body.uptoSeq)
         eventsContinuation.yield(.receiptsUpdated(conversation: body.conversation))
     }
 
-    private func handleStored(_ envelope: LKEnvelope) async {
-        guard let stored = try? LKMsgStored.from(bodyJSON: envelope.bodyJSON),
+    private func handleStored(_ envelope: HRLEnvelope) async {
+        guard let stored = try? HRLMsgStored.from(bodyJSON: envelope.bodyJSON),
               let entry = await outbox.markStored(messageId: stored.identifier),
-              let sent = try? LKMsgSend.from(bodyJSON: entry.envelope.bodyJSON)
+              let sent = try? HRLMsgSend.from(bodyJSON: entry.envelope.bodyJSON)
         else {
             return
         }
@@ -197,10 +197,10 @@ public actor MessagingService {
     /// offline UX comes from signaling's disconnect events, not from here.
     public func send(to: String, text: String) async {
         let messageId = UUID().uuidString
-        let body = LKMsgSend(identifier: messageId, to: to, text: text, file: nil)
-        let envelope = LKEnvelope(
+        let body = HRLMsgSend(identifier: messageId, to: to, text: text, file: nil)
+        let envelope = HRLEnvelope(
             v: 1,
-            type: LKTypes.msgSend,
+            type: HRLTypes.msgSend,
             id: UUID().uuidString,
             ts: nowMs(),
             bodyJSON: body.bodyJSON
@@ -216,21 +216,21 @@ public actor MessagingService {
         let highest = await store.highestSeq(conversation: conversation)
         guard highest > 0 else { return }
         await store.markMyRead(conversation: conversation, uptoSeq: highest)
-        await send(LKMsgAck(conversation: conversation, uptoSeq: highest), type: LKTypes.msgAckRead)
+        await send(HRLMsgAck(conversation: conversation, uptoSeq: highest), type: HRLTypes.msgAckRead)
     }
 
     // MARK: - Envelope plumbing
 
-    private func send(_ body: LKMsgSync, type: String) async {
+    private func send(_ body: HRLMsgSync, type: String) async {
         await sendRaw(body.bodyJSON, type: type)
     }
 
-    private func send(_ body: LKMsgAck, type: String) async {
+    private func send(_ body: HRLMsgAck, type: String) async {
         await sendRaw(body.bodyJSON, type: type)
     }
 
     private func sendRaw(_ bodyJSON: String, type: String) async {
-        let envelope = LKEnvelope(
+        let envelope = HRLEnvelope(
             v: 1, type: type, id: UUID().uuidString, ts: nowMs(), bodyJSON: bodyJSON
         )
         try? await signaling.send(envelope)
@@ -239,7 +239,7 @@ public actor MessagingService {
 
 extension FileMeta {
     /// The core record's file metadata view.
-    init(_ meta: LKFileMeta) {
+    init(_ meta: HRLFileMeta) {
         self.init(
             name: meta.name,
             size: meta.size,

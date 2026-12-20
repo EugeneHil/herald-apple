@@ -15,7 +15,7 @@ import CoreBridge
 import Foundation
 import GRDB
 
-/// File metadata attached to a message (mirrors the wire's LKFileMeta).
+/// File metadata attached to a message (mirrors the wire's HRLFileMeta).
 public struct FileMeta: Codable, Equatable, Sendable {
     public let name: String
     public let size: Int64
@@ -66,7 +66,7 @@ public struct StoredMessage: Equatable, Sendable {
 }
 
 /// The peer's receipt snapshot for one of this device's OUTGOING messages
-/// (mirrors the core's LKReceiptState) — the Sent/Delivered/Read line
+/// (mirrors the core's HRLReceiptState) — the Sent/Delivered/Read line
 /// under an outgoing bubble. The incoming direction's progress is
 /// `myReadSeq(conversation:)`.
 public struct ReceiptState: Equatable, Sendable {
@@ -322,10 +322,10 @@ public actor MessageStore {
     /// it — gap semantics live in the core, not here.
     private func withHistory(
         conversation: String,
-        _ body: (LKConversationHistory) -> Bool
+        _ body: (HRLConversationHistory) -> Bool
     ) -> Bool {
         let messages = history(conversation: conversation)
-        let history = LKConversationHistory()
+        let history = HRLConversationHistory()
         for message in messages {
             history.add(message.record)
         }
@@ -375,14 +375,14 @@ private struct MessageRow {
 
 private extension StoredMessage {
     /// The core record view of this message (for gap decisions).
-    var record: LKMessageRecord {
-        LKMessageRecord(
+    var record: HRLMessageRecord {
+        HRLMessageRecord(
             identifier: id,
             from: from,
             to: to,
             text: text ?? "",
             file: file.map {
-                LKFileMeta(
+                HRLFileMeta(
                     name: $0.name, size: $0.size, sha256: $0.sha256,
                     transport: $0.transport, fileId: $0.fileId
                 )

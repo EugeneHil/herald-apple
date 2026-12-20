@@ -1,7 +1,7 @@
 // P2PFileSender (Plan 4 Task 11): reads the file in 16 KiB chunks, frames
-// them with the core's LKFileChunker and sends them over the call's data
+// them with the core's HRLFileChunker and sends them over the call's data
 // channel, applying backpressure by awaiting the transport's bufferedAmount
-// below a low-water mark. Acks feed LKAckTracker; resume continues from the
+// below a low-water mark. Acks feed HRLAckTracker; resume continues from the
 // last acknowledged chunk within the same call. Nothing is logged except
 // name/size/progress — and there is no logging here at all.
 
@@ -20,19 +20,19 @@ public actor P2PFileSender {
     public let progress: AsyncStream<TransferProgress>
 
     private let fileURL: URL
-    private let manifest: LKFileManifest
+    private let manifest: HRLFileManifest
     private let fileId: Data
     private let channel: any TransferChannel
     private let lowWaterMark: Int
     private let pollInterval: Duration
-    private let tracker = LKAckTracker()
+    private let tracker = HRLAckTracker()
     private let progressContinuation: AsyncStream<TransferProgress>.Continuation
     private var handle: FileHandle?
     private var cancelled = false
 
     public init(
         fileURL: URL,
-        manifest: LKFileManifest,
+        manifest: HRLFileManifest,
         fileId: Data,
         channel: any TransferChannel,
         lowWaterMark: Int = P2PFileSender.defaultLowWaterMark,
@@ -119,7 +119,7 @@ public actor P2PFileSender {
                 throw TransferError.cancelled
             }
             let payload = try readChunk(UInt32(sentHigh))
-            guard let frame = LKFileChunker.frameChunk(
+            guard let frame = HRLFileChunker.frameChunk(
                 fileId: fileId, index: UInt32(sentHigh), payload: payload
             ) else {
                 throw TransferError.invalidFileId

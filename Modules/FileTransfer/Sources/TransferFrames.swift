@@ -1,6 +1,6 @@
 // TransferFrames (Plan 4 Task 11): the app-side framing that rides the
 // call's data channel next to the core's chunk frames. The core defines
-// chunk frames only (LKFileChunker); acks and the file.id hex form live here.
+// chunk frames only (HRLFileChunker); acks and the file.id hex form live here.
 // Wire format of an ack frame: one version byte (0x02), the 16 raw fileId
 // bytes, then a 4-byte big-endian index the sender should resume from.
 
@@ -10,7 +10,7 @@ import Foundation
 /// Acknowledgement framing over the data channel (app-side, Plan 4
 /// Task 11). `uptoIndex` is the chunk index being acknowledged: "the
 /// receiver has this chunk", one ack per accepted chunk — the sender's
-/// LKAckTracker folds them into a gap-free resume point.
+/// HRLAckTracker folds them into a gap-free resume point.
 public enum TransferFrames {
     /// Version byte of an ack frame (chunk frames use the core's 0x01).
     static let ackVersion: UInt8 = 0x02

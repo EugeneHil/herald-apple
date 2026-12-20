@@ -24,7 +24,7 @@ final class TransferFramesTests: XCTestCase {
         // Wrong version byte.
         XCTAssertNil(TransferFrames.parseAckFrame(Data([0x7F]) + frame.dropFirst()))
         // A chunk frame is not an ack frame (version 0x01, 25-byte header).
-        let chunk = LKFileChunker.frameChunk(fileId: fileId, index: 0, payload: Data(repeating: 9, count: 8))
+        let chunk = HRLFileChunker.frameChunk(fileId: fileId, index: 0, payload: Data(repeating: 9, count: 8))
         XCTAssertNotNil(chunk)
         XCTAssertNil(TransferFrames.parseAckFrame(chunk ?? Data()))
     }

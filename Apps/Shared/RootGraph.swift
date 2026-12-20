@@ -57,8 +57,8 @@ struct OutboxTransferRecorder: CompletedTransferRecording {
     let outbox: Outbox
     let signaling: any TransferSignaling
 
-    func record(_ envelope: LKEnvelope) async {
-        let messageId = (try? LKMsgSend.from(bodyJSON: envelope.bodyJSON))?.identifier
+    func record(_ envelope: HRLEnvelope) async {
+        let messageId = (try? HRLMsgSend.from(bodyJSON: envelope.bodyJSON))?.identifier
             ?? envelope.identifier
         await outbox.enqueue(messageId: messageId, envelope: envelope)
         try? await signaling.send(envelope)

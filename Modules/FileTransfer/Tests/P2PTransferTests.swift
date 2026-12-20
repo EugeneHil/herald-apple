@@ -10,8 +10,8 @@ import XCTest
 final class P2PTransferTests: XCTestCase {
     private let fileId = Data((0x40 ..< 0x50).map { UInt8($0) })
 
-    private func makeManifest(_ contents: Data, chunkSize: UInt32) -> LKFileManifest {
-        LKFileManifest.make(
+    private func makeManifest(_ contents: Data, chunkSize: UInt32) -> HRLFileManifest {
+        HRLFileManifest.make(
             name: "notes.bin",
             size: UInt64(contents.count),
             sha256Hex: sha256Hex(contents),
@@ -118,7 +118,7 @@ final class P2PTransferTests: XCTestCase {
         for index in 0 ..< manifest.chunkCount {
             let offset = Int(index) * 256
             let payload = contents.subdata(in: offset ..< min(offset + 256, contents.count))
-            let frame = try XCTUnwrap(LKFileChunker.frameChunk(fileId: fileId, index: index, payload: payload))
+            let frame = try XCTUnwrap(HRLFileChunker.frameChunk(fileId: fileId, index: index, payload: payload))
             let outcome = await receiver.handleFrame(frame)
             XCTAssertEqual(outcome.kind, .accepted)
         }
@@ -141,7 +141,7 @@ final class P2PTransferTests: XCTestCase {
 
         let receiver = P2PFileReceiver(manifest: manifest, fileId: fileId)
         let payload = contents.subdata(in: 0 ..< 256)
-        let frame = try XCTUnwrap(LKFileChunker.frameChunk(fileId: fileId, index: 0, payload: payload))
+        let frame = try XCTUnwrap(HRLFileChunker.frameChunk(fileId: fileId, index: 0, payload: payload))
 
         let first = await receiver.handleFrame(frame)
         XCTAssertEqual(first.kind, .accepted)
@@ -171,7 +171,7 @@ final class P2PTransferTests: XCTestCase {
         for index in [UInt32(0), 1, 3] {
             let offset = Int(index) * 256
             let payload = contents.subdata(in: offset ..< min(offset + 256, contents.count))
-            let frame = try XCTUnwrap(LKFileChunker.frameChunk(fileId: fileId, index: index, payload: payload))
+            let frame = try XCTUnwrap(HRLFileChunker.frameChunk(fileId: fileId, index: index, payload: payload))
             let outcome = await receiver.handleFrame(frame)
             XCTAssertEqual(outcome.kind, .accepted)
         }

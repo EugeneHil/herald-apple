@@ -43,8 +43,8 @@ func makeSparseTempFile(name: String, size: Int64) throws -> URL {
 }
 
 /// Builds a protocol v1 envelope around a typed body's canonical JSON.
-func envelope(_ type: String, bodyJSON: String) -> LKEnvelope {
-    LKEnvelope(v: 1, type: type, id: UUID().uuidString, ts: 1_731_840_000_000, bodyJSON: bodyJSON)
+func envelope(_ type: String, bodyJSON: String) -> HRLEnvelope {
+    HRLEnvelope(v: 1, type: type, id: UUID().uuidString, ts: 1_731_840_000_000, bodyJSON: bodyJSON)
 }
 
 /// Polls `condition` until it holds or the timeout elapses; fails the test
@@ -176,19 +176,19 @@ final class TokenFake: TokenStoring, @unchecked Sendable {
 /// Records every envelope the coordinator hands it, in order.
 final class SignalingFake: TransferSignaling, @unchecked Sendable {
     private let lock = NSLock()
-    private var recorded: [LKEnvelope] = []
+    private var recorded: [HRLEnvelope] = []
 
-    func send(_ envelope: LKEnvelope) async throws {
+    func send(_ envelope: HRLEnvelope) async throws {
         lock.withLock {
             recorded.append(envelope)
         }
     }
 
-    var envelopes: [LKEnvelope] {
+    var envelopes: [HRLEnvelope] {
         lock.withLock { recorded }
     }
 
-    func envelopesOfType(_ type: String) -> [LKEnvelope] {
+    func envelopesOfType(_ type: String) -> [HRLEnvelope] {
         lock.withLock { recorded.filter { $0.type == type } }
     }
 }
@@ -197,15 +197,15 @@ final class SignalingFake: TransferSignaling, @unchecked Sendable {
 /// coordinator built so the test can parse the FileMeta record back out.
 final class RecorderFake: CompletedTransferRecording, @unchecked Sendable {
     private let lock = NSLock()
-    private var recorded: [LKEnvelope] = []
+    private var recorded: [HRLEnvelope] = []
 
-    func record(_ envelope: LKEnvelope) async {
+    func record(_ envelope: HRLEnvelope) async {
         lock.withLock {
             recorded.append(envelope)
         }
     }
 
-    var envelopes: [LKEnvelope] {
+    var envelopes: [HRLEnvelope] {
         lock.withLock { recorded }
     }
 }

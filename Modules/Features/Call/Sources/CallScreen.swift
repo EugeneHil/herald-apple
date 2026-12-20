@@ -46,11 +46,11 @@ public struct CallScreen: View {
                     lossPercent: viewModel.stats?.lossPercent
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(LKTokens.Spacing.s16)
+                .padding(HRLTokens.Spacing.s16)
             }
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: LKTokens.Spacing.s4) {
+            VStack(spacing: HRLTokens.Spacing.s4) {
                 if showsTray {
                     audioRouteBar
                     tray
@@ -84,7 +84,7 @@ public struct CallScreen: View {
     /// Who the call is with and where it stands — visible while no remote
     /// video renders (the bound track replaces it).
     private var caption: some View {
-        VStack(spacing: LKTokens.Spacing.s4) {
+        VStack(spacing: HRLTokens.Spacing.s4) {
             if !viewModel.state.peer.isEmpty {
                 Text(viewModel.state.peer)
                     .font(.title2)
@@ -114,7 +114,7 @@ public struct CallScreen: View {
         }
         .frame(width: 120, height: 160)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-        .padding(LKTokens.Spacing.s16)
+        .padding(HRLTokens.Spacing.s16)
     }
 
     private var tray: some View {
@@ -134,7 +134,7 @@ public struct CallScreen: View {
     private var audioRouteBar: some View {
         #if os(iOS)
             if viewModel.audioRouteName != nil || viewModel.isSpeakerOn {
-                HStack(spacing: LKTokens.Spacing.s8) {
+                HStack(spacing: HRLTokens.Spacing.s8) {
                     Image(systemName: "hifispeaker.2.fill")
                         .font(.caption)
                     Text(viewModel.audioRouteName ?? "Audio")
@@ -152,7 +152,7 @@ public struct CallScreen: View {
                         ? "Route audio to the earpiece" : "Route audio to the speaker")
                 }
                 .foregroundStyle(.white)
-                .padding(.horizontal, LKTokens.Spacing.s16)
+                .padding(.horizontal, HRLTokens.Spacing.s16)
             }
         #endif
     }

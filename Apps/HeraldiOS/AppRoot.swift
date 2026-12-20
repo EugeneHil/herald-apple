@@ -182,7 +182,7 @@ struct RootView: View {
                 } label: {
                     Image(systemName: "gearshape")
                         .font(.title3)
-                        .padding(LKTokens.Spacing.s12)
+                        .padding(HRLTokens.Spacing.s12)
                 }
                 .accessibilityLabel("Settings")
             }
@@ -197,7 +197,7 @@ struct RootView: View {
                 root.deselect()
             } label: {
                 Label("Back", systemImage: "chevron.left")
-                    .padding(LKTokens.Spacing.s12)
+                    .padding(HRLTokens.Spacing.s12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ConversationView(viewModel: conversation)

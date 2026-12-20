@@ -6,7 +6,7 @@
 import CoreBridge
 
 /// One validation problem of a hostile server frame, carried as a plain
-/// value (the Objective-C LKValidationError never crosses into events).
+/// value (the Objective-C HRLValidationError never crosses into events).
 public struct EnvelopeIssue: Sendable, Equatable {
     /// JSON path such as "v" or "body.sdp" (from the core's validation).
     public let path: String
@@ -24,7 +24,7 @@ public struct EnvelopeIssue: Sendable, Equatable {
 public enum SignalingError: Error, Sendable, Equatable {
     /// A server frame that is not a valid protocol v1 envelope.
     case malformedEnvelope([EnvelopeIssue])
-    /// A server frame larger than the wire limit (`LKTypes.maxEnvelopeBytes`);
+    /// A server frame larger than the wire limit (`HRLTypes.maxEnvelopeBytes`);
     /// the socket stays until the server closes it.
     case oversizedFrame(bytes: Int)
     /// A server frame with a protocol version other than 1.
@@ -54,6 +54,6 @@ public enum SignalingEvent: Sendable {
     case disconnected(code: Int)
     /// A decoded server envelope (session.pong is consumed internally and
     /// never surfaced).
-    case envelope(LKEnvelope)
+    case envelope(HRLEnvelope)
     case error(SignalingError)
 }

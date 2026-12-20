@@ -1,8 +1,8 @@
 // CallCoordinator (Plan 4 Task 9): the one active call's lifecycle, driven
 // entirely by the core call state machine through CoreBridge's
-// LKCallStateMachine. The coordinator holds no protocol knowledge of its
+// HRLCallStateMachine. The coordinator holds no protocol knowledge of its
 // own: signaling call.* envelopes map to machine events, engine states and
-// network changes map to machine events, and the machine's LKEffect vector
+// network changes map to machine events, and the machine's HRLEffect vector
 // is the only output — sends, timers, ringing reports and ICE restarts.
 // The wire half (consumers of the input streams, envelope mapping and the
 // in-call control fallback) lives in CallCoordinator+Wire.swift.
@@ -15,7 +15,7 @@ import Signaling
 
 /// The outbound signaling seam (SignalingClient in production; tests record).
 public protocol CallSignalingSending: Sendable {
-    func send(_ envelope: LKEnvelope) async throws
+    func send(_ envelope: HRLEnvelope) async throws
 }
 
 /// The network input seam: NWPathMonitor path changes wrapped as CallStats
@@ -54,7 +54,7 @@ public final class CallCoordinator {
     let makeCallId: @Sendable () -> String
     let nowMs: @Sendable () -> Int64
 
-    var machine = LKCallStateMachine(state: .idle())
+    var machine = HRLCallStateMachine(state: .idle())
 
     /// The clock the machine's timers sleep on; stored so the lazy timer can
     /// pick the injected one up after initialization.
@@ -168,18 +168,18 @@ public final class CallCoordinator {
         // right behind it, and a refused engine never reaches the wire.
         await ensureEngineSession(callId: callId, video: media == .video)
         guard sessionCallId == callId, let offer = try? await engine.startCall() else { return }
-        await apply(LKCallEvent(kind: .localInvite, callId: callId, peer: peer, video: media == .video))
-        await sendSDPCall(LKTypes.callOffer, callId: callId, sdp: offer)
+        await apply(HRLCallEvent(kind: .localInvite, callId: callId, peer: peer, video: media == .video))
+        await sendSDPCall(HRLTypes.callOffer, callId: callId, sdp: offer)
     }
 
     /// Accepts the ringing incoming call.
     public func accept() async {
         let state = machine.state
         guard state.kind == .incomingRinging else { return }
-        await apply(LKCallEvent(kind: .localAccept, callId: state.callId, peer: "", video: false))
+        await apply(HRLCallEvent(kind: .localAccept, callId: state.callId, peer: "", video: false))
         // The answer rides behind the machine's call.accept envelope.
         if let answer = try? await engine.accept() {
-            await sendSDPCall(LKTypes.callAnswer, callId: state.callId, sdp: answer)
+            await sendSDPCall(HRLTypes.callAnswer, callId: state.callId, sdp: answer)
         }
     }
 
@@ -187,13 +187,13 @@ public final class CallCoordinator {
     public func reject() async {
         let state = machine.state
         guard state.kind == .incomingRinging else { return }
-        await apply(LKCallEvent(kind: .localReject, callId: state.callId, peer: "", video: false))
+        await apply(HRLCallEvent(kind: .localReject, callId: state.callId, peer: "", video: false))
     }
 
     /// Ends the current call with the event the machine pins for its state.
     public func hangup() async {
         let state = machine.state
-        let eventKind: LKCallEventKind? = switch state.kind {
+        let eventKind: HRLCallEventKind? = switch state.kind {
         case .outgoingRinging, .connecting: .localCancel
         case .incomingRinging: .localReject
         case .active, .reconnecting: .localHangup
@@ -201,7 +201,7 @@ public final class CallCoordinator {
         @unknown default: nil
         }
         guard let eventKind else { return }
-        await apply(LKCallEvent(kind: eventKind, callId: state.callId, peer: "", video: false))
+        await apply(HRLCallEvent(kind: eventKind, callId: state.callId, peer: "", video: false))
     }
 
     /// Mutes/unmutes the local audio track.
@@ -234,7 +234,7 @@ public final class CallCoordinator {
     /// publishes the UI snapshot when the state moved, executes the effect
     /// vector, then handles the two things the machine cannot express — the
     /// engine session for a new call and the end-of-call teardown.
-    func apply(_ event: LKCallEvent) async {
+    func apply(_ event: HRLCallEvent) async {
         let preState = machine.state
         let effects = machine.apply(event: event)
         let postState = machine.state
@@ -257,7 +257,7 @@ public final class CallCoordinator {
         }
     }
 
-    func isLiveCall(_ state: LKCallState) -> Bool {
+    func isLiveCall(_ state: HRLCallState) -> Bool {
         switch state.kind {
         case .idle, .ended: false
         default: true
@@ -266,7 +266,7 @@ public final class CallCoordinator {
 
     // MARK: - Effect execution
 
-    func execute(_ effect: LKEffect, preState: LKCallState, postState: LKCallState, event: LKCallEvent) async {
+    func execute(_ effect: HRLEffect, preState: HRLCallState, postState: HRLCallState, event: HRLCallEvent) async {
         switch effect.kind {
         case .sendMessage:
             await sendMachineMessage(effect.messageType, preState: preState, event: event)
@@ -303,7 +303,7 @@ public final class CallCoordinator {
     }
 
     func handleTimerExpiry(_ kind: CallTimerKind) async {
-        let eventKind: LKCallEventKind = switch kind {
+        let eventKind: HRLCallEventKind = switch kind {
         case .ring: .timerRingExpired
         case .connect: .timerConnectExpired
         case .reconnect: .timerReconnectExpired
@@ -354,7 +354,7 @@ public final class CallCoordinator {
     /// The end sequence: the report goes out before the capture is released
     /// (plan Task 9), then the machine resets to a fresh Idle for the next
     /// call and the UI sees the reset.
-    func finishCall(_ ended: LKCallState) async {
+    func finishCall(_ ended: HRLCallState) async {
         let samples = await poller?.samples ?? []
         let report = CallReport.build(
             callId: ended.callId,
@@ -370,11 +370,11 @@ public final class CallCoordinator {
         isDataChannelOpen = false
         muted = false
         await timer.cancelAll()
-        machine = LKCallStateMachine(state: .idle())
+        machine = HRLCallStateMachine(state: .idle())
         publish(machine.state)
     }
 
-    func publish(_ state: LKCallState) {
+    func publish(_ state: HRLCallState) {
         let snapshot = CallState(state)
         currentState = snapshot
         callStateContinuation.yield(snapshot)

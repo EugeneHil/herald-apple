@@ -93,7 +93,7 @@ final class TransferCoordinatorTests: XCTestCase {
     private func wireFrameCount(_ frames: [Data]) -> Int {
         frames.filter { frame in
             guard let json = String(data: frame, encoding: .utf8),
-                  LKEnvelope.parse(jsonString: json).envelope != nil
+                  HRLEnvelope.parse(jsonString: json).envelope != nil
             else { return true }
             return false
         }.count
@@ -126,9 +126,9 @@ final class TransferCoordinatorTests: XCTestCase {
             fileURL: url, callId: callId, peer: peer, channel: channel
         )
 
-        let acceptBody = LKFileAccept(callId: callId, fileId: hex)
+        let acceptBody = HRLFileAccept(callId: callId, fileId: hex)
         await coordinator.handle(
-            .envelope(envelope(LKTypes.fileAccept, bodyJSON: acceptBody.bodyJSON))
+            .envelope(envelope(HRLTypes.fileAccept, bodyJSON: acceptBody.bodyJSON))
         )
         try await waitUntil { channel.sentFrames.count >= 2 }
 
@@ -149,16 +149,16 @@ final class TransferCoordinatorTests: XCTestCase {
         fileId: String
     ) async throws {
         // file.cancel went to the server and over the data channel.
-        let cancels = signaling.envelopesOfType(LKTypes.fileCancel)
+        let cancels = signaling.envelopesOfType(HRLTypes.fileCancel)
         XCTAssertEqual(cancels.count, 1)
-        let body = try LKFileCancel.from(bodyJSON: XCTUnwrap(cancels.first).bodyJSON)
+        let body = try HRLFileCancel.from(bodyJSON: XCTUnwrap(cancels.first).bodyJSON)
         XCTAssertEqual(body.callId, callId)
         XCTAssertEqual(body.fileId, fileId)
         XCTAssertEqual(body.reason, "user")
         let cancelOnChannel = channel.sentFrames.filter { frame in
             guard let json = String(data: frame, encoding: .utf8),
-                  let parsed = LKEnvelope.parse(jsonString: json).envelope,
-                  parsed.type == LKTypes.fileCancel
+                  let parsed = HRLEnvelope.parse(jsonString: json).envelope,
+                  parsed.type == HRLTypes.fileCancel
             else { return false }
             return true
         }
@@ -203,8 +203,8 @@ final class TransferCoordinatorTests: XCTestCase {
         // Both sides recorded the completed transfer as a normal message.
         XCTAssertEqual(pair.senderRecorder.envelopes.count, 1)
         let sentEnvelope = try XCTUnwrap(pair.senderRecorder.envelopes.first)
-        XCTAssertEqual(sentEnvelope.type, LKTypes.msgSend)
-        let sentMessage = try LKMsgSend.from(bodyJSON: sentEnvelope.bodyJSON)
+        XCTAssertEqual(sentEnvelope.type, HRLTypes.msgSend)
+        let sentMessage = try HRLMsgSend.from(bodyJSON: sentEnvelope.bodyJSON)
         XCTAssertEqual(sentMessage.to, peer)
         let fileMeta = try XCTUnwrap(sentMessage.file)
         XCTAssertEqual(fileMeta.name, expectedName)
@@ -215,7 +215,7 @@ final class TransferCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(pair.receiverRecorder.envelopes.count, 1)
         let receivedEnvelope = try XCTUnwrap(pair.receiverRecorder.envelopes.first)
-        let receivedMessage = try LKMsgSend.from(bodyJSON: receivedEnvelope.bodyJSON)
+        let receivedMessage = try HRLMsgSend.from(bodyJSON: receivedEnvelope.bodyJSON)
         let receivedMeta = try XCTUnwrap(receivedMessage.file)
         XCTAssertEqual(receivedMeta.transport, "p2p")
         XCTAssertEqual(receivedMeta.fileId, hex)
@@ -244,7 +244,7 @@ final class TransferCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(pair.senderRecorder.envelopes.count, 2)
         let envelope = try XCTUnwrap(pair.senderRecorder.envelopes.last)
-        let message = try LKMsgSend.from(bodyJSON: envelope.bodyJSON)
+        let message = try HRLMsgSend.from(bodyJSON: envelope.bodyJSON)
         let meta = try XCTUnwrap(message.file)
         XCTAssertEqual(meta.transport, "server")
         XCTAssertEqual(meta.fileId, "srv0000000000000000000000000000000")
@@ -264,9 +264,9 @@ final class TransferCoordinatorTests: XCTestCase {
     ) async throws {
         // The server relays the offer; the receiver answers file.accept on
         // both transports and the accept loops back to start the sender.
-        let offer = try XCTUnwrap(pair.senderSignaling.envelopesOfType(LKTypes.fileOffer).first)
+        let offer = try XCTUnwrap(pair.senderSignaling.envelopesOfType(HRLTypes.fileOffer).first)
         await pair.receiver.handle(.envelope(offer))
-        let accept = try XCTUnwrap(pair.receiverSignaling.envelopesOfType(LKTypes.fileAccept).first)
+        let accept = try XCTUnwrap(pair.receiverSignaling.envelopesOfType(HRLTypes.fileAccept).first)
         await pair.sender.handle(.envelope(accept))
 
         // One pump loop over the shared channel: ack frames land in the

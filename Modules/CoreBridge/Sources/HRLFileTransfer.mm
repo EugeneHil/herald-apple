@@ -1,10 +1,10 @@
-// LKFileTransfer implementation: Objective-C++ over herald::makeManifest,
+// HRLFileTransfer implementation: Objective-C++ over herald::makeManifest,
 // herald::frameChunk, herald::parseChunkFrame, herald::Reassembler and
 // herald::AckTracker (include/herald/file_transfer.hpp, submodule tag v0.1.0).
 // Total conversions only: every C++ error path returns nil, and no C++
 // exception ever escapes this file.
 
-#import "LKFileTransfer.h"
+#import "HRLFileTransfer.h"
 
 #include <optional>
 #include <string>
@@ -14,7 +14,7 @@
 
 // Readwrite class extensions and the private initializers: instances are
 // only created through the wrapper entry points.
-@interface LKFileManifest ()
+@interface HRLFileManifest ()
 @property(nonatomic, copy, readwrite) NSString *name;
 @property(nonatomic, readwrite) uint64_t size;
 @property(nonatomic, copy, readwrite) NSString *sha256Hex;
@@ -22,7 +22,7 @@
 @property(nonatomic, readwrite) uint32_t chunkCount;
 @end
 
-@interface LKChunkFrame ()
+@interface HRLChunkFrame ()
 - (instancetype)initWithFileId:(NSData *)fileId index:(uint32_t)index payload:(NSData *)payload;
 @property(nonatomic, strong, readwrite) NSData *fileId;
 @property(nonatomic, readwrite) uint32_t index;
@@ -65,7 +65,7 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
   return [NSData dataWithBytes:bytes.data() length:bytes.size()];
 }
 
-@implementation LKFileManifest
+@implementation HRLFileManifest
 
 - (instancetype)initWithName:(NSString *)name
                         size:(uint64_t)size
@@ -89,7 +89,7 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
   const herald::FileManifest manifest = herald::makeManifest(
       StdStringFromNSString(name), size, StdStringFromNSString(sha256Hex),
       chunkSize);
-  return [[LKFileManifest alloc]
+  return [[HRLFileManifest alloc]
       initWithName:NSStringFromStdString(manifest.name)
               size:manifest.size
          sha256Hex:NSStringFromStdString(manifest.sha256Hex)
@@ -99,7 +99,7 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
 
 @end
 
-@implementation LKChunkFrame
+@implementation HRLChunkFrame
 
 - (instancetype)initWithFileId:(NSData *)fileId
                          index:(uint32_t)index
@@ -114,7 +114,7 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
 
 @end
 
-@implementation LKFileChunker
+@implementation HRLFileChunker
 
 + (NSData *)frameChunkWithFileId:(NSData *)fileId
                            index:(uint32_t)index
@@ -130,13 +130,13 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
   return NSDataFromBytes(frame);
 }
 
-+ (LKChunkFrame *)parseFrame:(NSData *)frame {
++ (HRLChunkFrame *)parseFrame:(NSData *)frame {
   const std::optional<herald::ChunkFrame> parsed =
       herald::parseChunkFrame(BytesFromNSData(frame));
   if (!parsed.has_value()) {
     return nil;
   }
-  return [[LKChunkFrame alloc]
+  return [[HRLChunkFrame alloc]
       initWithFileId:NSDataFromBytes(std::vector<uint8_t>(parsed->fileId.begin(),
                                                           parsed->fileId.end()))
                index:parsed->index
@@ -145,11 +145,11 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
 
 @end
 
-@implementation LKFileReassembler {
+@implementation HRLFileReassembler {
   std::optional<herald::Reassembler> _core;
 }
 
-- (instancetype)initWithManifest:(LKFileManifest *)manifest {
+- (instancetype)initWithManifest:(HRLFileManifest *)manifest {
   if ((self = [super init])) {
     const herald::FileManifest coreManifest{
         StdStringFromNSString(manifest.name),
@@ -163,21 +163,21 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
   return self;
 }
 
-- (LKAddResult)addChunkWithIndex:(uint32_t)index payload:(NSData *)payload {
+- (HRLAddResult)addChunkWithIndex:(uint32_t)index payload:(NSData *)payload {
   if (!_core.has_value()) {
-    return LKAddResultUnexpected;
+    return HRLAddResultUnexpected;
   }
   const herald::AddResult result =
       _core->addChunk(index, BytesFromNSData(payload));
   switch (result) {
   case herald::AddResult::Accepted:
-    return LKAddResultAccepted;
+    return HRLAddResultAccepted;
   case herald::AddResult::Duplicate:
-    return LKAddResultDuplicate;
+    return HRLAddResultDuplicate;
   case herald::AddResult::Unexpected:
-    return LKAddResultUnexpected;
+    return HRLAddResultUnexpected;
   }
-  return LKAddResultUnexpected;
+  return HRLAddResultUnexpected;
 }
 
 - (uint64_t)receivedBytes {
@@ -199,7 +199,7 @@ static NSData *NSDataFromBytes(const std::vector<uint8_t> &bytes) {
 
 @end
 
-@implementation LKAckTracker {
+@implementation HRLAckTracker {
   herald::AckTracker _core;
 }
 

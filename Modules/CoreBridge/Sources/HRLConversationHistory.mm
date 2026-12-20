@@ -1,8 +1,8 @@
-// LKConversationHistory implementation: Objective-C++ over
+// HRLConversationHistory implementation: Objective-C++ over
 // herald::ConversationHistory (include/herald/sync.hpp, submodule tag v0.1.0).
 // Total conversions only; no C++ exception ever escapes this file.
 
-#import "LKConversationHistory.h"
+#import "HRLConversationHistory.h"
 
 #include <optional>
 #include <string>
@@ -10,7 +10,7 @@
 
 #include <herald/sync.hpp>
 
-@interface LKReceiptState ()
+@interface HRLReceiptState ()
 @property(nonatomic, readwrite) BOOL delivered;
 @property(nonatomic, readwrite) BOOL read;
 - (instancetype)initWithDelivered:(BOOL)delivered read:(BOOL)read;
@@ -31,21 +31,21 @@ static std::string StdStringFromNSString(NSString *value) {
   return bytes != nullptr ? std::string(bytes) : std::string();
 }
 
-// Shared with LKMessages.mm's conversion pair by value, not by linkage: the
+// Shared with HRLMessages.mm's conversion pair by value, not by linkage: the
 // plan's file contract keeps one implementation unit per wrapper header, so
 // this file converts MessageRecord locally.
-static LKMessageRecord *LKMessageRecordFromCore(
+static HRLMessageRecord *HRLMessageRecordFromCore(
     const herald::MessageRecord &record) {
-  LKFileMeta *meta = nil;
+  HRLFileMeta *meta = nil;
   if (record.file.has_value()) {
-    meta = [[LKFileMeta alloc]
+    meta = [[HRLFileMeta alloc]
         initWithName:NSStringFromStdString(record.file->name)
                 size:record.file->size
               sha256:NSStringFromStdString(record.file->sha256)
            transport:NSStringFromStdString(record.file->transport)
               fileId:NSStringFromStdString(record.file->fileId)];
   }
-  return [[LKMessageRecord alloc]
+  return [[HRLMessageRecord alloc]
       initWithIdentifier:NSStringFromStdString(record.id)
                     from:NSStringFromStdString(record.from)
                       to:NSStringFromStdString(record.to)
@@ -56,7 +56,7 @@ static LKMessageRecord *LKMessageRecordFromCore(
 }
 
 static herald::MessageRecord CoreMessageRecordFromWrapper(
-    LKMessageRecord *record) {
+    HRLMessageRecord *record) {
   herald::MessageRecord core;
   core.id = StdStringFromNSString(record.identifier);
   core.from = StdStringFromNSString(record.from);
@@ -76,7 +76,7 @@ static herald::MessageRecord CoreMessageRecordFromWrapper(
   return core;
 }
 
-@implementation LKConversationHistory {
+@implementation HRLConversationHistory {
   herald::ConversationHistory _core;
 }
 
@@ -86,32 +86,32 @@ static herald::MessageRecord CoreMessageRecordFromWrapper(
   return self;
 }
 
-- (BOOL)addWithRecord:(LKMessageRecord *)record {
+- (BOOL)addWithRecord:(HRLMessageRecord *)record {
   return _core.add(CoreMessageRecordFromWrapper(record)) ? YES : NO;
 }
 
-- (LKAddError)lastError {
+- (HRLAddError)lastError {
   switch (_core.lastError()) {
   case herald::AddError::None:
-    return LKAddErrorNone;
+    return HRLAddErrorNone;
   case herald::AddError::DuplicateId:
-    return LKAddErrorDuplicateId;
+    return HRLAddErrorDuplicateId;
   case herald::AddError::InvalidSeq:
-    return LKAddErrorInvalidSeq;
+    return HRLAddErrorInvalidSeq;
   }
-  return LKAddErrorNone;
+  return HRLAddErrorNone;
 }
 
 - (BOOL)hasGapAfterSeq:(int64_t)seq {
   return _core.hasGapAfter(seq) ? YES : NO;
 }
 
-- (NSArray<LKMessageRecord *> *)recordsAfterSeq:(int64_t)seq {
+- (NSArray<HRLMessageRecord *> *)recordsAfterSeq:(int64_t)seq {
   const std::vector<herald::MessageRecord> records = _core.afterSeq(seq);
-  NSMutableArray<LKMessageRecord *> *result =
+  NSMutableArray<HRLMessageRecord *> *result =
       [NSMutableArray arrayWithCapacity:records.size()];
   for (const herald::MessageRecord &record : records) {
-    [result addObject:LKMessageRecordFromCore(record)];
+    [result addObject:HRLMessageRecordFromCore(record)];
   }
   return [result copy];
 }
@@ -124,19 +124,19 @@ static herald::MessageRecord CoreMessageRecordFromWrapper(
   _core.markRead(uptoSeq);
 }
 
-- (LKReceiptState *)receiptForMessageId:(NSString *)messageId {
+- (HRLReceiptState *)receiptForMessageId:(NSString *)messageId {
   const std::optional<herald::ReceiptState> receipt =
       _core.receiptFor(StdStringFromNSString(messageId));
   if (!receipt.has_value()) {
     return nil;
   }
-  return [[LKReceiptState alloc] initWithDelivered:receipt->delivered ? YES : NO
+  return [[HRLReceiptState alloc] initWithDelivered:receipt->delivered ? YES : NO
                                               read:receipt->read ? YES : NO];
 }
 
 @end
 
-@implementation LKReceiptState
+@implementation HRLReceiptState
 
 - (instancetype)initWithDelivered:(BOOL)delivered read:(BOOL)read {
   if ((self = [super init])) {

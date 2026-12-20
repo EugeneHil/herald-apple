@@ -7,7 +7,7 @@
 import CoreBridge
 import Foundation
 
-/// Why a call ended (machine LKEndReason mirrored).
+/// Why a call ended (machine HRLEndReason mirrored).
 public enum CallEndReason: String, Sendable, Equatable {
     case normal
     case busy
@@ -18,7 +18,7 @@ public enum CallEndReason: String, Sendable, Equatable {
     case error
 
     /// Maps the machine's end reason.
-    init(_ reason: LKEndReason) {
+    init(_ reason: HRLEndReason) {
         switch reason {
         case .normal: self = .normal
         case .busy: self = .busy

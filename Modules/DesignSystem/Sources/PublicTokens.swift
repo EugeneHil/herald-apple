@@ -6,7 +6,7 @@
 
 import SwiftUI
 
-public enum LKTokens {
+public enum HRLTokens {
     public enum Spacing {
         public static let s4: CGFloat = Tokens.Spacing.s4
         public static let s8: CGFloat = Tokens.Spacing.s8

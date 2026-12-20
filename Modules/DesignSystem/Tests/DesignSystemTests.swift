@@ -17,12 +17,12 @@ final class DesignSystemTests: XCTestCase {
     /// The public spacing surface (Task 12 feature views) mirrors the
     /// generated internal tokens — one source of truth, no drift.
     func test_public_spacing_mirrors_generated_tokens() {
-        XCTAssertEqual(LKTokens.Spacing.s4, Tokens.Spacing.s4)
-        XCTAssertEqual(LKTokens.Spacing.s8, Tokens.Spacing.s8)
-        XCTAssertEqual(LKTokens.Spacing.s12, Tokens.Spacing.s12)
-        XCTAssertEqual(LKTokens.Spacing.s16, Tokens.Spacing.s16)
-        XCTAssertEqual(LKTokens.Spacing.s24, Tokens.Spacing.s24)
-        XCTAssertEqual(LKTokens.Spacing.s32, Tokens.Spacing.s32)
+        XCTAssertEqual(HRLTokens.Spacing.s4, Tokens.Spacing.s4)
+        XCTAssertEqual(HRLTokens.Spacing.s8, Tokens.Spacing.s8)
+        XCTAssertEqual(HRLTokens.Spacing.s12, Tokens.Spacing.s12)
+        XCTAssertEqual(HRLTokens.Spacing.s16, Tokens.Spacing.s16)
+        XCTAssertEqual(HRLTokens.Spacing.s24, Tokens.Spacing.s24)
+        XCTAssertEqual(HRLTokens.Spacing.s32, Tokens.Spacing.s32)
     }
 
     func test_generated_tokens_fresh() throws {
@@ -101,7 +101,7 @@ final class DesignSystemTests: XCTestCase {
         names.append("CallControlButton")
         names.append("StatsOverlay")
         names.append("Banner")
-        names.append("LKButton")
+        names.append("HRLButton")
         return names
     }
 
@@ -116,7 +116,7 @@ final class DesignSystemTests: XCTestCase {
         components.append(("CallControlButton", AnyView(CallControlButton(systemImage: "mic.fill", accessibilityLabel: "Mute", action: {}))))
         components.append(("StatsOverlay", AnyView(StatsOverlay(bitrateKbps: 1200, rttMs: 42, lossPercent: 0.5))))
         components.append(("Banner", AnyView(Banner(message: "Reconnecting…", systemImage: "wifi.exclamationmark"))))
-        components.append(("LKButton", AnyView(LKButton(title: "Join", action: {}))))
+        components.append(("HRLButton", AnyView(HRLButton(title: "Join", action: {}))))
         return components
     }
 

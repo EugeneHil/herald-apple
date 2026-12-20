@@ -1,5 +1,5 @@
 // CallState (Plan 4 Task 9): the UI-facing call snapshot — the core call
-// state machine's LKCallState mirrored as a plain Swift value, so call
+// state machine's HRLCallState mirrored as a plain Swift value, so call
 // surfaces never import CoreBridge (the reporting seam mirrors end reasons
 // the same way).
 
@@ -32,7 +32,7 @@ public struct CallState: Sendable, Equatable {
         self.endReason = endReason
     }
 
-    init(_ state: LKCallState) {
+    init(_ state: HRLCallState) {
         let kind: Kind = switch state.kind {
         case .idle: .idle
         case .outgoingRinging: .outgoingRinging

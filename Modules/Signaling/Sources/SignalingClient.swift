@@ -160,7 +160,7 @@ public actor SignalingClient {
 
     /// Sends one envelope on the live connection. Wire-limit violations are
     /// refused locally; without a live connection this throws immediately.
-    public func send(_ envelope: LKEnvelope) async throws {
+    public func send(_ envelope: HRLEnvelope) async throws {
         guard let session = activeSession else {
             throw SignalingError.notConnected
         }
@@ -169,7 +169,7 @@ public actor SignalingClient {
             throw SignalingError.invalidOutgoingEnvelope
         }
         let bytes = wire.utf8.count
-        guard bytes <= Int(LKTypes.maxEnvelopeBytes) else {
+        guard bytes <= Int(HRLTypes.maxEnvelopeBytes) else {
             throw SignalingError.oversizedEnvelope(bytes: bytes)
         }
         try await session.sendText(wire)
@@ -229,12 +229,12 @@ public actor SignalingClient {
     /// (or we) ended it with.
     private func runConnection(session: any WebSocketSession, generation runGeneration: Int) async -> Int {
         do {
-            let hello = LKEnvelope(
+            let hello = HRLEnvelope(
                 v: 1,
-                type: LKTypes.sessionHello,
+                type: HRLTypes.sessionHello,
                 id: makeEnvelopeID(),
                 ts: nowMs(),
-                bodyJSON: LKSessionHello(user: user, device: deviceId).bodyJSON
+                bodyJSON: HRLSessionHello(user: user, device: deviceId).bodyJSON
             )
             try await session.sendText(hello.wireJSON)
         } catch {
@@ -278,9 +278,9 @@ public actor SignalingClient {
             let intervalElapsed = await clock.sleep(.heartbeatInterval, for: Self.heartbeatInterval)
             guard intervalElapsed, generation == runGeneration, !stopped else { return }
             do {
-                let ping = LKEnvelope(
+                let ping = HRLEnvelope(
                     v: 1,
-                    type: LKTypes.sessionPing,
+                    type: HRLTypes.sessionPing,
                     id: makeEnvelopeID(),
                     ts: nowMs(),
                     bodyJSON: "{}"
@@ -319,11 +319,11 @@ public actor SignalingClient {
     /// error path.
     private func handleFrame(_ text: String) async {
         let bytes = text.utf8.count
-        guard bytes <= Int(LKTypes.maxEnvelopeBytes) else {
+        guard bytes <= Int(HRLTypes.maxEnvelopeBytes) else {
             emit(.error(.oversizedFrame(bytes: bytes)))
             return
         }
-        let result = LKEnvelope.parse(jsonString: text)
+        let result = HRLEnvelope.parse(jsonString: text)
         if result.unsupportedVersion {
             emit(.error(.unsupportedVersion))
             return
@@ -334,13 +334,13 @@ public actor SignalingClient {
             })))
             return
         }
-        if envelope.type == LKTypes.sessionPong {
+        if envelope.type == HRLTypes.sessionPong {
             awaitingPong = false
             await clock.wake(.pongTimeout)
             return
         }
-        if envelope.type == LKTypes.sessionError {
-            guard let body = try? LKSessionError.from(bodyJSON: envelope.bodyJSON) else { return }
+        if envelope.type == HRLTypes.sessionError {
+            guard let body = try? HRLSessionError.from(bodyJSON: envelope.bodyJSON) else { return }
             emit(.error(.sessionError(code: body.code, detail: body.detail)))
             return
         }

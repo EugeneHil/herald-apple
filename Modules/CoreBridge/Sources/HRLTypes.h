@@ -1,4 +1,4 @@
-// LKTypes: the protocol v1 message-type names (include/herald/messages.hpp
+// HRLTypes: the protocol v1 message-type names (include/herald/messages.hpp
 // kType* constants) exposed to Swift as static properties. The values come
 // from the core at runtime, so the constants stay the single source of truth
 // and a core bump flows through without editing this file.
@@ -8,7 +8,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 NS_SWIFT_SENDABLE
-@interface LKTypes : NSObject
+@interface HRLTypes : NSObject
 // session family
 @property (class, nonatomic, readonly, copy) NSString *sessionHello;
 @property (class, nonatomic, readonly, copy) NSString *sessionPing;

@@ -8,7 +8,7 @@ import XCTest
 final class CoreBridgeWireLimitTests: XCTestCase {
     func test_max_envelope_bytes_matches_wire_limit() {
         XCTAssertEqual(
-            LKTypes.maxEnvelopeBytes, 65536,
+            HRLTypes.maxEnvelopeBytes, 65536,
             "the wire limit is pinned in the design spec 4.2: envelopes <= 64 KiB"
         )
     }

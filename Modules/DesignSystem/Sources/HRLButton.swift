@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The primary Herald button: accent fill, token typography and radii — the
 /// default action style shared by onboarding, chat and call surfaces.
-public struct LKButton: View {
+public struct HRLButton: View {
     public let title: String
     public var action: () -> Void
 
@@ -31,13 +31,13 @@ public struct LKButton: View {
 }
 
 #Preview("Light") {
-    LKButton(title: "Join") {}
+    HRLButton(title: "Join") {}
         .padding(Tokens.Spacing.s24)
         .environment(\.colorScheme, .light)
 }
 
 #Preview("Dark") {
-    LKButton(title: "Join") {}
+    HRLButton(title: "Join") {}
         .padding(Tokens.Spacing.s24)
         .environment(\.colorScheme, .dark)
 }

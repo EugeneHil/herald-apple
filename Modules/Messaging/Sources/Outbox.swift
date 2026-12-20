@@ -12,7 +12,7 @@ import Foundation
 /// envelope (reused verbatim on resend — the server dedupes by message id).
 public struct PendingEntry: Sendable {
     public let messageId: String
-    public let envelope: LKEnvelope
+    public let envelope: HRLEnvelope
 }
 
 public actor Outbox {
@@ -22,7 +22,7 @@ public actor Outbox {
 
     /// Queues an envelope for (re)sending; re-enqueueing an existing
     /// message id keeps the first envelope.
-    public func enqueue(messageId: String, envelope: LKEnvelope) {
+    public func enqueue(messageId: String, envelope: HRLEnvelope) {
         guard !entries.contains(where: { $0.messageId == messageId }) else { return }
         entries.append(PendingEntry(messageId: messageId, envelope: envelope))
     }

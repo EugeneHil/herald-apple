@@ -46,9 +46,9 @@ final class DefaultsFake: DefaultsWriting, @unchecked Sendable {
 /// Records everything the coordinator sends; nothing leaves the test.
 final class FakeCallSignaling: CallSignalingSending, @unchecked Sendable {
     private let lock = NSLock()
-    private var sent: [LKEnvelope] = []
+    private var sent: [HRLEnvelope] = []
 
-    func send(_ envelope: LKEnvelope) async throws {
+    func send(_ envelope: HRLEnvelope) async throws {
         lock.withLock {
             sent.append(envelope)
         }
@@ -267,7 +267,7 @@ struct CallContext {
     func connectActive() async throws {
         await coordinator.accept()
         try await waitUntil("the call.accept envelope is sent") {
-            signaling.sentTypes.contains(LKTypes.callAccept)
+            signaling.sentTypes.contains(HRLTypes.callAccept)
         }
         engine.fireConnectionState(.connected)
         try await waitUntil("the call turns active") {
