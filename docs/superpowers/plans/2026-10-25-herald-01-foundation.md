@@ -45,7 +45,7 @@
 - Produces: on PATH `gh` (authenticated, scopes incl. `repo`, `workflow`), `mise`, `tuist`, `cmake`, `ninja`, `clang-format`/`clang-tidy` (Homebrew `llvm`), `swiftlint`, `swiftformat`, `gitleaks`, `pre-commit`; Xcode 27 with the owner's Apple ID signed in (Personal Team).
 
 - [ ] **Step 1: Verify toolchain** — Run: `for t in gh mise cmake ninja swiftlint swiftformat gitleaks pre-commit xcodebuild; do command -v $t >/dev/null || echo MISSING $t; done; gh auth status` → Expected: no `MISSING`; `Logged in to github.com account EugeneHil`, token scopes include `repo` and `workflow`. Install anything missing with `brew install <name>`.
-- [ ] **Step 2: Owner adds the Apple ID to Xcode** (Settings → Accounts) if not present; Verify: Xcode lists a "Personal Team".
+- [x] **Step 2: Owner adds the Apple ID to Xcode** (Settings → Accounts) if not present; Verify: Xcode lists a "Personal Team".
 
 ### Task 2: Claude Code guard hook (TDD)
 
@@ -59,18 +59,20 @@
 - Constants: `PROTECTED_BRANCHES = {"main", "develop"}`; `SECRET_GLOBS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.p8", "*.cer", "*.mobileprovision", "config.local.json"]`; `ALLOWED_NAMES = {".env.example"}`.
 - Must run on the stock macOS Python 3.9 (`from __future__ import annotations`, stdlib only).
 
-- [ ] **Step 0:** `mkdir -p /Users/eugene/Mine/git/herald/herald-core && cd $_ && git init -b develop`
-- [ ] **Step 1: Write the failing tests** (`unittest`; `E = lambda tool, **inp: {"tool_name": tool, "tool_input": inp, "cwd": "/tmp"}`). The test names are the contract; each asserts block (`IsNotNone`) or allow (`IsNone`):
+- [x] **Step 0:** `mkdir -p /Users/eugene/Mine/git/herald/herald-core && cd $_ && git init -b develop`
+- [x] **Step 1: Write the failing tests** (`unittest`; `E = lambda tool, **inp: {"tool_name": tool, "tool_input": inp, "cwd": "/tmp"}`). The test names are the contract; each asserts block (`IsNotNone`) or allow (`IsNone`):
   - Files: `test_blocks_reading_env`, `test_blocks_editing_env_local`, `test_blocks_writing_pem`, `test_blocks_config_local`, `test_blocks_p8_and_mobileprovision` (`/r/AuthKey_ABC.p8`, `/r/dev.mobileprovision`), `test_blocks_case_variants_on_case_insensitive_fs` (`/r/.ENV`); allow `test_allows_env_example`, `test_allows_config_example`, `test_allows_normal_source`.
   - Shell secrets: `test_blocks_cat_secret_in_bash`, `test_blocks_dotfile_globs` (`cat .e*`), `test_blocks_variable_indirection` (`f=.env; cat $f`), `test_blocks_glued_redirects` (`cat<.env`), `test_blocks_command_substitution` (`echo $(cat .env)`), `test_blocks_python_open_of_secret` (`python3 -c "open('.env').read()"`), `test_still_blocks_secret_inside_interpreter_code`; allow `test_allows_secret_name_inside_commit_message` (`git commit -m "docs: explain .env handling"`), `test_allows_prose_that_mentions_secret_names` (`gh pr create --title "docs: .env.example"`), `test_allows_harmless_globs` (`ls *.swift`).
   - Git: `test_blocks_commit_on_develop`, `test_allows_commit_on_feature`, `test_blocks_plain_push_from_main`, `test_blocks_push_refspec_to_protected` (`git push origin HEAD:main`, `git push -u origin develop`, `git push origin main`), `test_blocks_plus_and_full_ref_pushes` (`+develop`, `refs/heads/main`), `test_blocks_push_head_from_protected_branch`, `test_allows_push_feature`, `test_allows_dry_run_flag_on_push` (`git push -n origin feature/LNK-1-x`), `test_blocks_force_push` (`--force`, `-f`, `--force-with-lease`), `test_blocks_no_verify`, `test_blocks_dash_n_commit` (`git commit -nm x`), `test_blocks_hooks_bypass` (`git -c core.hooksPath=/dev/null commit`), `test_blocks_dash_c_option_commit_on_protected` (`git -C ../herald-apple commit` when that repo is on `develop`, via `branch_lookup`), `test_blocks_push_in_compound_command`, `test_blocks_wrapped_git` (`bash -c`, `eval`, `sudo`, `env X=1 git …`), `test_cd_into_other_repo_uses_that_repos_branch`, `test_checkout_protected_then_commit` (`git checkout develop && git commit -m x`).
   - Self-protection: `test_blocks_editing_guard_and_settings` (Edit/Write of `tooling/claude/guard.py`, `.claude/settings.json`, `.claude/settings.local.json`), `test_blocks_shell_writes_to_guard_and_settings` (`sed -i`, `>`, `tee`, `rm`), `test_allows_reading_guard_and_running_its_tests`.
   - Robustness: `test_unrelated_tool_allowed` (Grep on `develop`), `test_malformed_input_fails_closed` (stdin `"not json"` → `main() == 2`), `test_blocks_when_run_by_the_system_python` (runs `/usr/bin/python3 -I guard.py` with a blocking event via `subprocess`, expects exit 2), `test_message_names_herald_guard` (stderr starts with `Blocked by herald guard:`).
+  - As shipped: 45 tests in the file; the two extra ones cover `-C` pushes and the target repo's branch.
 - [ ] **Step 2: Run tests to verify they fail** — `python3 -I -B -m unittest discover -s tooling/claude -v` → Expected: ERROR (`guard` not importable).
-- [ ] **Step 3: Implement `guard.py`.** Approach: newline normalization outside quotes, `shlex.shlex(posix=True, punctuation_chars="();<>|&\`")` segmentation (fallback regex split on `ValueError`), wrapper stripping (`sudo env command nohup time exec builtin` + assignments), recursion into `bash|sh|zsh|dash|ksh -c` and `eval` (max depth 4), git option parsing (`-C`, `-c`, `--git-dir`…), branch tracking across `cd`/`checkout`/`switch` within one command; prose arguments (tokens containing whitespace) of non-interpreter commands are not word-scanned, interpreter code (`python*`, `node`, `ruby`, `perl`, `php`, `deno`, `bun`, `lua`, `osascript`) is. Any internal error → block.
-- [ ] **Step 4: Run tests** — same command → Expected: `OK`; also `/usr/bin/python3 -I -B -m unittest discover -s tooling/claude` → `OK`.
-- [ ] **Step 5: Write `.claude/settings.json`**: `hooks.PreToolUse = [{"matcher": "Read|Edit|Write|NotebookEdit|Bash", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tooling/claude/guard.py\" || exit 2"}]}]`; `permissions.deny` = `Read(**/<glob>)` for every `SECRET_GLOBS` entry.
-- [ ] **Step 6: Stage** — `git add tooling/claude .claude` (committed in Task 4 Step 5).
+  - No commit message records the failing run; left unticked.
+- [x] **Step 3: Implement `guard.py`.** Approach: newline normalization outside quotes, `shlex.shlex(posix=True, punctuation_chars="();<>|&\`")` segmentation (fallback regex split on `ValueError`), wrapper stripping (`sudo env command nohup time exec builtin` + assignments), recursion into `bash|sh|zsh|dash|ksh -c` and `eval` (max depth 4), git option parsing (`-C`, `-c`, `--git-dir`…), branch tracking across `cd`/`checkout`/`switch` within one command; prose arguments (tokens containing whitespace) of non-interpreter commands are not word-scanned, interpreter code (`python*`, `node`, `ruby`, `perl`, `php`, `deno`, `bun`, `lua`, `osascript`) is. Any internal error → block.
+- [x] **Step 4: Run tests** — same command → Expected: `OK`; also `/usr/bin/python3 -I -B -m unittest discover -s tooling/claude` → `OK`.
+- [x] **Step 5: Write `.claude/settings.json`**: `hooks.PreToolUse = [{"matcher": "Read|Edit|Write|NotebookEdit|Bash", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tooling/claude/guard.py\" || exit 2"}]}]`; `permissions.deny` = `Read(**/<glob>)` for every `SECRET_GLOBS` entry.
+- [x] **Step 6: Stage** — `git add tooling/claude .claude` (committed in Task 4 Step 5).
 
 ### Task 3: Shared repository tooling
 
@@ -93,11 +95,14 @@
 - Consumes: Task 2 files.
 - Produces: `sync-shared.sh`, `bootstrap-repo.sh` used in Task 4; check context name `gitleaks`.
 
-- [ ] **Step 1: Failing tests** — `test_with_checks.py`: `test_appends_new_checks`, `test_never_duplicates`, `test_keeps_order`, `test_leaves_other_rules_untouched`. `test_bootstrap.py`: `test_ruleset_forbidden_is_reported` (stdout contains `rulesets NOT applied`, exit 0), `test_creates_private_repo` (fake `gh` log contains `repo create EugeneHil/x --private`), `test_skips_push_of_existing_branches`.
+- [x] **Step 1: Failing tests** — `test_with_checks.py`: `test_appends_new_checks`, `test_never_duplicates`, `test_keeps_order`, `test_leaves_other_rules_untouched`. `test_bootstrap.py`: `test_ruleset_forbidden_is_reported` (stdout contains `rulesets NOT applied`, exit 0), `test_creates_private_repo` (fake `gh` log contains `repo create EugeneHil/x --private`), `test_skips_push_of_existing_branches`.
+  - As shipped: 12 tests in the two files (5 beyond the planned names).
 - [ ] **Step 2: Run** — `python3 -I -B -m unittest discover -s tooling/github -v` → Expected: FAIL/ERROR.
-- [ ] **Step 3: Implement** the files above.
-- [ ] **Step 4: Run** — same command → `OK`; `bash -n tooling/*.sh tooling/github/*.sh` → no output.
-- [ ] **Step 5: Stage** — `git add tooling .gitignore` (committed in Task 4).
+  - No commit message records the failing run; left unticked.
+- [x] **Step 3: Implement** the files above.
+  - As shipped: .gitleaks.toml also carries an `[allowlist]` of stopwords (no path allowlist).
+- [x] **Step 4: Run** — same command → `OK`; `bash -n tooling/*.sh tooling/github/*.sh` → no output.
+- [x] **Step 5: Stage** — `git add tooling .gitignore` (committed in Task 4).
 
 ### Task 4: Create the three repositories
 
@@ -109,23 +114,27 @@
 **Interfaces:**
 - Produces: private repos `github.com/EugeneHil/herald-{core,apple,server}` with `develop` (default) and `main`; clones in `/Users/eugene/Mine/git/herald/`.
 
-- [ ] **Step 1:** `git init -b develop` in `herald-apple` and `herald-server`; write the READMEs and ADR-0000; `herald-core/.gitignore` from the base.
-- [ ] **Step 2:** `tooling/sync-shared.sh ../herald-apple` and `../herald-server`; run again → Expected: `git status` unchanged in both targets.
+- [x] **Step 1:** `git init -b develop` in `herald-apple` and `herald-server`; write the READMEs and ADR-0000; `herald-core/.gitignore` from the base.
+- [x] **Step 2:** `tooling/sync-shared.sh ../herald-apple` and `../herald-server`; run again → Expected: `git status` unchanged in both targets.
+  - As shipped: The second-run "git status unchanged" check is not recorded anywhere.
 - [ ] **Step 3:** Run the workspace hygiene check `/Users/eugene/Mine/git/herald/hygiene.sh` (lives outside the repositories) → Expected: `clean`.
 - [ ] **Step 4:** In each repo: `pre-commit install --hook-type pre-commit --hook-type commit-msg`; `pre-commit run --all-files` → all `Passed`.
-- [ ] **Step 5: Owner** runs the bootstrap commit in each repo (the guard blocks the agent on `develop`): `! cd /Users/eugene/Mine/git/herald/<repo> && git add -A && git commit -m "chore: bootstrap repository" && git branch main`.
-- [ ] **Step 6:** After the owner confirms publishing, run `../herald-core/tooling/github/bootstrap-repo.sh <repo> "<description>"` for each repo → Expected: summary lists the default branch set and states for rulesets either `applied` or `NOT applied`.
+- [x] **Step 5: Owner** runs the bootstrap commit in each repo (the guard blocks the agent on `develop`): `! cd /Users/eugene/Mine/git/herald/<repo> && git add -A && git commit -m "chore: bootstrap repository" && git branch main`.
+- [x] **Step 6:** After the owner confirms publishing, run `../herald-core/tooling/github/bootstrap-repo.sh <repo> "<description>"` for each repo → Expected: summary lists the default branch set and states for rulesets either `applied` or `NOT applied`.
+  - As shipped: Rulesets NOT applied (GitHub API answers HTTP 403 on private Free repos); only the guard hook enforces branch rules.
 - [ ] **Step 7: Verify** — `gh repo view EugeneHil/herald-core --json visibility,defaultBranchRef -q '.visibility+" "+.defaultBranchRef.name'` → `PRIVATE develop` (same for the other two).
+  - As shipped: The repositories are public today, so the check answers `PUBLIC develop`.
 
 ### Task 5: Prove the secret guards end-to-end
 
 **Files:** none committed except the doc in Step 5.
 
-- [ ] **Step 1: Guard layer** — ask the agent (yourself) to `Read` a file named `leak.pem` → Expected: blocked with `Blocked by herald guard:`.
-- [ ] **Step 2: Local layer** — in `herald-core` on `chore/LNK-2-secret-check`: create `leak.txt` with `AKIA` + 16 uppercase characters; commit → Expected: gitleaks hook fails, commit aborted.
-- [ ] **Step 3: Commit-msg layer** — commit a harmless file with message `wip stuff` → Expected: conventional-pre-commit fails.
-- [ ] **Step 4: CI layer** — the **owner** commits `leak.txt` with hooks bypassed (`! git -c core.hooksPath=/dev/null commit -m "test: ci leak"`), pushes the branch, opens a PR to `develop` → Expected: `gitleaks` check fails. Close the PR, delete the remote and local branch.
-- [ ] **Step 5:** Record the outcomes (and that GitHub push protection is unavailable on private Free repos) in `herald-core/tooling/README.md`, section "Secret guards — verified", via PR `docs/LNK-2-secret-guards` → `develop`.
+- [x] **Step 1: Guard layer** — ask the agent (yourself) to `Read` a file named `leak.pem` → Expected: blocked with `Blocked by herald guard:`.
+- [x] **Step 2: Local layer** — in `herald-core` on `chore/LNK-2-secret-check`: create `leak.txt` with `AKIA` + 16 uppercase characters; commit → Expected: gitleaks hook fails, commit aborted.
+- [x] **Step 3: Commit-msg layer** — commit a harmless file with message `wip stuff` → Expected: conventional-pre-commit fails.
+- [x] **Step 4: CI layer** — the **owner** commits `leak.txt` with hooks bypassed (`! git -c core.hooksPath=/dev/null commit -m "test: ci leak"`), pushes the branch, opens a PR to `develop` → Expected: `gitleaks` check fails. Close the PR, delete the remote and local branch.
+- [x] **Step 5:** Record the outcomes (and that GitHub push protection is unavailable on private Free repos) in `herald-core/tooling/README.md`, section "Secret guards — verified", via PR `docs/LNK-2-secret-guards` → `develop`.
+  - As shipped: Checks dated 2026-10-25, the record was merged 2026-11-14.
 
 ### Task 6: Spike A — WebRTC call iPhone ↔ Mac on the LAN with CallKit (throwaway)
 
@@ -138,9 +147,12 @@ Spike rules: no tests, not merged; branch `spike/LNK-3-webrtc-callkit` in `heral
 - `Spike/iOS/` — WebSocket client to `ws://<mac-lan-ip>:9000`, CallKit `CXProvider` reporting the incoming call, `RTCAudioSession.useManualAudio = true` and `isAudioEnabled` toggled in `provider(_:didActivate:)` / `didDeactivate`.
 - Info.plist keys: `NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSLocalNetworkUsageDescription`; background modes `audio` (+ try `voip`, see Step 3).
 
-- [ ] **Step 1:** Build and run `SpikeMac`; build `SpikeiOS` to the owner's iPhone with the Personal Team (owner trusts the developer profile in Settings → General → VPN & Device Management).
-- [ ] **Step 2: Verify** — the Mac calls → the iPhone (app in foreground) shows the CallKit incoming UI → answer → two-way video and audio; the `ctl` data channel echoes a test message; hangup on either side ends both; afterwards the iPhone microphone indicator turns off.
-- [ ] **Step 3: Record** — whether declaring the `voip` background mode breaks installation with free provisioning; whether CallKit UI appears when the app was backgrounded < 30 s; the WebRTC version/checksum; the app binary size; any `AVAudioSession` errors in the console.
+- [x] **Step 1:** Build and run `SpikeMac`; build `SpikeiOS` to the owner's iPhone with the Personal Team (owner trusts the developer profile in Settings → General → VPN & Device Management).
+  - As shipped: The spike branch kept the pre-rename bundle IDs io.github.eugenehil.linko.spike(.mac); ADR-0001 cites herald IDs.
+- [x] **Step 2: Verify** — the Mac calls → the iPhone (app in foreground) shows the CallKit incoming UI → answer → two-way video and audio; the `ctl` data channel echoes a test message; hangup on either side ends both; afterwards the iPhone microphone indicator turns off.
+  - As shipped: ADR-0001 does not mention the ctl data-channel echo or the microphone-indicator check.
+- [x] **Step 3: Record** — whether declaring the `voip` background mode breaks installation with free provisioning; whether CallKit UI appears when the app was backgrounded < 30 s; the WebRTC version/checksum; the app binary size; any `AVAudioSession` errors in the console.
+  - As shipped: Voip mode did not break install (recorded); WebRTC checksum, binary sizes and AVAudioSession errors are listed under "Not recorded".
 
 ### Task 7: Spike B — TURN on the Windows VPS and a call over cellular (throwaway)
 
@@ -149,11 +161,14 @@ Spike rules: no tests, not merged; branch `spike/LNK-3-webrtc-callkit` in `heral
 - Spike branch: `Spike/relay/relay.py` — throwaway WebSocket relay for the cellular test, run on the VPS in a venv (`websockets` package), port 9000.
 - Merged (Task 8): `herald-apple/docs/turn-setup.md` — the exact VPS steps that worked.
 
-- [ ] **Step 1 (owner confirms each VPS action):** build coturn natively with MSVC via its CMake + vcpkg (`libevent`, `openssl`, `pthreads`); if that fails within ~1 h, install it in WSL2 instead. Config on the VPS only: `use-auth-secret`, `static-auth-secret=<generated on the VPS with a CSPRNG, 32+ bytes>`, `realm=herald`, `listening-port=3478`, `min-port=49160`, `max-port=49200`, `no-tls`, `no-cli`, `fingerprint`. Firewall: allow UDP/TCP 3478 and UDP 49160–49200.
+- [x] **Step 1 (owner confirms each VPS action):** build coturn natively with MSVC via its CMake + vcpkg (`libevent`, `openssl`, `pthreads`); if that fails within ~1 h, install it in WSL2 instead. Config on the VPS only: `use-auth-secret`, `static-auth-secret=<generated on the VPS with a CSPRNG, 32+ bytes>`, `realm=herald`, `listening-port=3478`, `min-port=49160`, `max-port=49200`, `no-tls`, `no-cli`, `fingerprint`. Firewall: allow UDP/TCP 3478 and UDP 49160–49200.
+  - As shipped: No WSL2 needed; dependencies libevent, OpenSSL 3, libmicrohttpd, SQLite3, pthreads-win32; PostgreSQL disabled.
 - [ ] **Step 2: Verify TURN** — from the Mac: `turnutils_uclient -u <username> -w <credential> -y <vps-ip>` (Homebrew `coturn` provides the client) → Expected: allocations succeed, 0 % loss.
-- [ ] **Step 3: Verify the call** — point the spike apps at `ws://<vps-ip>:9000` and the TURN URL with credentials pasted from `turn-cred.py`; iPhone on LTE (Wi‑Fi off), Mac on home Wi‑Fi; set `iceTransportPolicy = .relay` for one run → Expected: call connects; `getStats` shows a `relay` candidate pair; note RTT and bitrate. Repeat with `.all` and note the selected pair type.
+- [x] **Step 3: Verify the call** — point the spike apps at `ws://<vps-ip>:9000` and the TURN URL with credentials pasted from `turn-cred.py`; iPhone on LTE (Wi‑Fi off), Mac on home Wi‑Fi; set `iceTransportPolicy = .relay` for one run → Expected: call connects; `getStats` shows a `relay` candidate pair; note RTT and bitrate. Repeat with `.all` and note the selected pair type.
+  - As shipped: Signaling went through PowerShell relay.ps1 with credentials from turn-cred.ps1; relay-only RTT/bitrate not recorded.
 - [ ] **Step 4: Verify secret hygiene** (Review Focus 5) — `grep -rn "static-auth-secret\|HERALD_TURN_SECRET=" /Users/eugene/Mine/git/herald` → no secret value anywhere on the Mac; the spike apps contain only pasted short-lived credentials; the relay and coturn are stopped and the relay port 9000 is closed in the firewall after the spike (coturn may stay as a service with the firewall rules if the owner agrees).
-- [ ] **Step 5: Record** — which TURN build path worked, Windows Server version, which ports are free (443 for the future server?), measured RTT/bitrate over relay, anything that blocked.
+- [x] **Step 5: Record** — which TURN build path worked, Windows Server version, which ports are free (443 for the future server?), measured RTT/bitrate over relay, anything that blocked.
+  - As shipped: ADR-0001 "Not recorded" lists the Windows Server version, port 443 availability and relay-only RTT/bitrate.
 
 ### Task 8: ADR-0001 and handoff
 
@@ -161,9 +176,10 @@ Spike rules: no tests, not merged; branch `spike/LNK-3-webrtc-callkit` in `heral
 - Create: `herald-apple/docs/adr/0001-webrtc-callkit-turn-spike.md` — Context, Decision, Findings (Tasks 6–7 records), exact configuration that worked, not verified, consequences for Plans 2–4.
 - Create: `herald-apple/docs/turn-setup.md` — runbook from Task 7.
 
-- [ ] **Step 1:** Write both documents from the recorded findings; no secrets, IP addresses replaced by `<vps-ip>`.
+- [x] **Step 1:** Write both documents from the recorded findings; no secrets, IP addresses replaced by `<vps-ip>`.
+  - As shipped: ADR-0001 carries an extra "Not recorded" section.
 - [ ] **Step 2:** `/Users/eugene/Mine/git/herald/hygiene.sh` → `clean`; `pre-commit run --all-files` → `Passed`.
-- [ ] **Step 3:** Push the spike branch (not merged). PR `docs: ADR-0001 WebRTC, CallKit and TURN spike` from `docs/LNK-4-adr-0001` → `develop`; merge only after the owner approves.
+- [x] **Step 3:** Push the spike branch (not merged). PR `docs: ADR-0001 WebRTC, CallKit and TURN spike` from `docs/LNK-4-adr-0001` → `develop`; merge only after the owner approves.
 
 ---
 
