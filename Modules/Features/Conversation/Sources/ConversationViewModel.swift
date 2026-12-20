@@ -8,12 +8,15 @@ import FileTransfer
 import Foundation
 import Messaging
 
-/// One receipt line under an outgoing bubble ("Sent/Delivered/Read HH:MM");
+/// One receipt line under an outgoing bubble ("Sent/Delivered/Read" and
+/// the message's time); the view maps it onto DesignSystem's ReceiptLabel
+/// (state + timestamp).
 /// the view maps it onto DesignSystem's ReceiptLabel (state + timestamp).
 public struct ConversationReceipt: Equatable {
     public let delivered: Bool
     public let read: Bool
-    /// The "HH:mm" time under the line (the message's own timestamp).
+    /// The time under the line — the message's own, as `MessageTimeFormatter`
+    /// labels it: today's hour and minute, or a short date.
     public let timestamp: String
     /// The composed line, for tests and accessibility.
     public let label: String
@@ -79,6 +82,9 @@ public final class ConversationViewModel {
     let fileProgress: FileBubbleProgress
     let sender: any FileSending
     let receiving: any FileReceiving
+    /// Labels every bubble's time: the device's zone — today's hour and
+    /// minute, or a short date.
+    private let time: MessageTimeFormatter
     private var eventsTask: Task<Void, Never>?
     private var transfersTask: Task<Void, Never>?
 
@@ -101,7 +107,8 @@ public final class ConversationViewModel {
         events: @escaping @Sendable () -> AsyncStream<MessagingEvent>,
         transfers: @escaping @Sendable () -> AsyncStream<TransferEvent>,
         sender: any FileSending,
-        receiving: any FileReceiving
+        receiving: any FileReceiving,
+        time: MessageTimeFormatter = MessageTimeFormatter()
     ) {
         self.localUser = localUser
         self.peer = peer
@@ -113,6 +120,7 @@ public final class ConversationViewModel {
         self.sender = sender
         self.receiving = receiving
         fileProgress = FileBubbleProgress()
+        self.time = time
     }
 
     /// Subscribes a fresh stream per start and consumes it until stop():
@@ -159,15 +167,17 @@ public final class ConversationViewModel {
         var built: [ConversationRow] = []
         for message in history {
             let outgoing = message.from == localUser
+            // One label for the bubble and its receipt line.
+            let stamp = time.label(for: message.ts)
             let receipt: ConversationReceipt? = outgoing
-                ? await Self.receipt(for: message, store: store)
+                ? await Self.receipt(for: message, store: store, time: stamp)
                 : nil
             built.append(ConversationRow(
                 id: message.id,
                 text: message.text,
                 file: message.file,
                 outgoing: outgoing,
-                timestamp: Self.time(message.ts),
+                timestamp: stamp,
                 receipt: receipt
             ))
         }
@@ -227,32 +237,18 @@ public final class ConversationViewModel {
 
     private static func receipt(
         for message: StoredMessage,
-        store: MessageStore
+        store: MessageStore,
+        time: String
     ) async -> ConversationReceipt {
         let snapshot = await store.peerReceipt(messageId: message.id)
         let delivered = snapshot?.delivered ?? false
         let read = snapshot?.read ?? false
-        let time = time(message.ts)
         let word = read ? "Read" : delivered ? "Delivered" : "Sent"
         return ConversationReceipt(
             delivered: delivered,
             read: read,
             timestamp: time,
             label: "\(word) \(time)"
-        )
-    }
-
-    /// Wire timestamps are ms since epoch; the v0.1 UI pins UTC + the POSIX
-    /// hour/minute form so labels are deterministic (device-local formatting
-    /// is a later polish).
-    private static func time(_ ts: Int64) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
-        let date = Date(timeIntervalSince1970: Double(ts) / 1000)
-        return String(
-            format: "%02d:%02d",
-            calendar.component(.hour, from: date),
-            calendar.component(.minute, from: date)
         )
     }
 }

@@ -338,7 +338,12 @@ struct Context {
 
 enum Scenario {
     @MainActor
-    static func context(store: MessageStore, localUser: String = "alice", peer: String = "bob") -> Context {
+    static func context(
+        store: MessageStore,
+        localUser: String = "alice",
+        peer: String = "bob",
+        time: MessageTimeFormatter = Fixtures.fixedTime
+    ) -> Context {
         let outbox = Outbox()
         let signaling = SignalingSendingFake()
         let messaging = MessagingService(
@@ -356,7 +361,8 @@ enum Scenario {
             events: events.subscribe,
             transfers: transfers.subscribe,
             sender: files,
-            receiving: receiving
+            receiving: receiving,
+            time: time
         )
         return Context(
             viewModel: viewModel,

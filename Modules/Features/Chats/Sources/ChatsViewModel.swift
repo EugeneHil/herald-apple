@@ -71,6 +71,9 @@ public final class ChatsViewModel {
     private let makeEvents: @Sendable () -> AsyncStream<MessagingEvent>
     private let makeMissedCalls: @Sendable () -> AsyncStream<MissedCallEvent>
     private let users: any UserSearching
+    /// Labels every row's time: the device's zone — today's hour and
+    /// minute, or a short date.
+    private let time: MessageTimeFormatter
     private var presence: [String: Bool] = [:]
     private var missed: [String: MissedCallEvent] = [:]
     private var eventsTask: Task<Void, Never>?
@@ -81,13 +84,15 @@ public final class ChatsViewModel {
         store: MessageStore,
         events: @escaping @Sendable () -> AsyncStream<MessagingEvent>,
         missedCalls: @escaping @Sendable () -> AsyncStream<MissedCallEvent>,
-        users: any UserSearching
+        users: any UserSearching,
+        time: MessageTimeFormatter = MessageTimeFormatter()
     ) {
         self.localUser = localUser
         self.store = store
         makeEvents = events
         makeMissedCalls = missedCalls
         self.users = users
+        self.time = time
     }
 
     /// Subscribes a fresh stream per start and consumes it until stop():
@@ -159,7 +164,7 @@ public final class ChatsViewModel {
                 id: key,
                 peer: peer,
                 preview: missedCall?.preview ?? last.previewText,
-                timestamp: missedCall.map { Self.time($0.ts) } ?? Self.time(last.ts),
+                timestamp: time.label(for: missedCall?.ts ?? last.ts),
                 unreadCount: unread,
                 online: presence[peer] ?? false
             ))
@@ -173,7 +178,7 @@ public final class ChatsViewModel {
                 id: key,
                 peer: peer,
                 preview: missedCall.preview,
-                timestamp: Self.time(missedCall.ts),
+                timestamp: time.label(for: missedCall.ts),
                 unreadCount: 0,
                 online: presence[peer] ?? false
             ))
@@ -219,20 +224,6 @@ public final class ChatsViewModel {
         let sides = key.split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
         guard sides.count == 2 else { return nil }
         return sides.first(where: { $0 != localUser })
-    }
-
-    /// Wire timestamps are ms since epoch; the v0.1 UI pins UTC + the POSIX
-    /// hour/minute form so labels are deterministic (device-local formatting
-    /// is a later polish).
-    private static func time(_ ts: Int64) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
-        let date = Date(timeIntervalSince1970: Double(ts) / 1000)
-        return String(
-            format: "%02d:%02d",
-            calendar.component(.hour, from: date),
-            calendar.component(.minute, from: date)
-        )
     }
 }
 
