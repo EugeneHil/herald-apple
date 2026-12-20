@@ -55,6 +55,44 @@ final class ReceivedFileStoreTests: XCTestCase {
         XCTAssertEqual(store.location(sha256: sha, name: "report.txt"), saved)
     }
 
+    /// Plan test name: test_save_by_file_moves_the_bytes_into_the_store
+    func test_save_by_file_moves_the_bytes_into_the_store() throws {
+        let store = ReceivedFileStore(directory: directory)
+        let sha = sha256Hex(Data("report".utf8))
+        let fetched = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fetched-\(UUID().uuidString).bin")
+        try Data("report".utf8).write(to: fetched)
+        defer { try? FileManager.default.removeItem(at: fetched) }
+
+        let saved = try XCTUnwrap(store.save(fileAt: fetched, name: "report.txt", sha256: sha))
+
+        XCTAssertEqual(try Data(contentsOf: saved), Data("report".utf8))
+        XCTAssertEqual(store.location(sha256: sha, name: "report.txt"), saved)
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: fetched.path),
+            "the fetched file was moved into the store, never read back whole"
+        )
+    }
+
+    /// Plan test name: test_save_by_file_evicts_like_any_other_save
+    func test_save_by_file_evicts_like_any_other_save() throws {
+        // A 5-byte cap: the moved file (4 bytes) next to the two 1-byte
+        // copies overflows it, so the oldest copy makes room.
+        let store = ReceivedFileStore(directory: directory, maxBytes: 5)
+        let old = store.save(Data(repeating: 1, count: 1), name: "old.txt", sha256: "old")
+        let newer = store.save(Data(repeating: 2, count: 1), name: "newer.txt", sha256: "newer")
+        let fetched = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fetched-\(UUID().uuidString).bin")
+        try Data("kept".utf8).write(to: fetched)
+        defer { try? FileManager.default.removeItem(at: fetched) }
+
+        let saved = try XCTUnwrap(store.save(fileAt: fetched, name: "kept.txt", sha256: sha256Hex(Data("kept".utf8))))
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old?.path ?? "/missing"), "the oldest copy is evicted")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: newer?.path ?? "/missing"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: saved.path), "the copy just stored is never evicted")
+    }
+
     func test_name_cannot_escape_the_store_directory() throws {
         let store = ReceivedFileStore(directory: directory)
 
@@ -74,6 +112,7 @@ final class ReceivedFileStoreTests: XCTestCase {
         let store = DisabledReceivedFileStore()
 
         XCTAssertNil(store.save(Data("x".utf8), name: "x.txt", sha256: String(repeating: "ab", count: 32)))
+        XCTAssertNil(store.save(fileAt: URL(fileURLWithPath: "/nonexistent"), name: "x.txt", sha256: "ab"))
         XCTAssertNil(store.location(sha256: String(repeating: "ab", count: 32), name: "x.txt"))
     }
 }

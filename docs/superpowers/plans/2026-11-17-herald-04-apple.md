@@ -249,6 +249,7 @@
   - No commit message records the failing run; left unticked.
 - [x] **Step 3: Implement** — chunk reading and digest computation stream from disk (no whole-file buffering); nothing logged except file name/size/progress.
   - As shipped: The coordinator is split into TransferCoordinator.swift and TransferCoordinatorLifecycle.swift; shared types sit in TransferTypes.swift.
+  - As shipped (streaming download follow-up): the server download streams end to end — PinnedHTTPClient's `file` path hands the session's own download-task temp file over (the body lands on disk as it arrives, never buffered whole in memory), ServerFileTransfer stages it next to the destination, verifies `X-Herald-Sha256` over the file in 64 KiB chunks, then moves it onto the destination; `ReceivedFileStoring.save(fileAt:)` moves a fetched file into the store without reading it back. The buffered `download(fileId:) -> Data` path is gone.
 - [x] **Step 4: Run** — Expected: PASS; `Scripts/ci-local.sh` green.
 - [x] **Step 5: Commit** — branch `feature/LNK-37-file-transfer`; `feat: file transfer over data channel with backpressure and server fallback`.
 

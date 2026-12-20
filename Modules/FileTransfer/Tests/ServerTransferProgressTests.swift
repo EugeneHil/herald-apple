@@ -53,6 +53,19 @@ final class ProgressTransportFake: HTTPTransport, @unchecked Sendable {
         }
         return (body, http)
     }
+
+    /// The file path: the same scripted counts, then the canned body as a
+    /// file on disk.
+    func file(
+        for request: URLRequest,
+        progress: @escaping HTTPProgress
+    ) async throws -> (fileURL: URL, response: URLResponse) {
+        let (data, response) = try await data(for: request, progress: progress)
+        let temp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("herald-progress-fake-\(UUID().uuidString).bin")
+        try data.write(to: temp)
+        return (temp, response)
+    }
 }
 
 /// Collects the progress values handed to a reporter, from any thread.

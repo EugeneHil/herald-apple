@@ -21,6 +21,11 @@ public protocol ReceivedFileStoring: Sendable {
     /// Keeps the verified bytes; nil when this store keeps nothing.
     @discardableResult
     func save(_ data: Data, name: String, sha256: String) -> URL?
+    /// Keeps a verified file that already lives on disk by moving it into
+    /// the store — the bytes are never read back whole; nil when this
+    /// store keeps nothing.
+    @discardableResult
+    func save(fileAt url: URL, name: String, sha256: String) -> URL?
     /// The kept copy, when this device has it.
     func location(sha256: String, name: String) -> URL?
     /// A kept copy is in use — open in a preview: never evicted once this
@@ -82,6 +87,31 @@ public struct ReceivedFileStore: ReceivedFileStoring {
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 try data.write(to: url, options: .atomic)
+            } catch {
+                return nil
+            }
+            Self.touch(url, at: now())
+            evictOverflow(keeping: url, inUse: inUse)
+            return url
+        }
+    }
+
+    /// Keeps a verified on-disk file by moving it into the store, then
+    /// evicts the least recently used copies exactly as `save(_:name:sha256:)`
+    /// does. The bytes are never read into memory; a file on another volume
+    /// cannot be renamed over and is copied instead.
+    @discardableResult
+    public func save(fileAt file: URL, name: String, sha256: String) -> URL? {
+        let url = fileURL(sha256: sha256, name: name)
+        return state.inUse.withLock { inUse in
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                try? FileManager.default.removeItem(at: url)
+                do {
+                    try FileManager.default.moveItem(at: file, to: url)
+                } catch {
+                    try FileManager.default.copyItem(at: file, to: url)
+                }
             } catch {
                 return nil
             }
@@ -186,6 +216,10 @@ public struct DisabledReceivedFileStore: ReceivedFileStoring {
     public init() {}
 
     public func save(_: Data, name _: String, sha256 _: String) -> URL? {
+        nil
+    }
+
+    public func save(fileAt _: URL, name _: String, sha256 _: String) -> URL? {
         nil
     }
 

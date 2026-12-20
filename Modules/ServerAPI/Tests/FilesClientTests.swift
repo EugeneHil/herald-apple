@@ -113,9 +113,9 @@ final class FilesClientTests: XCTestCase {
         XCTAssertTrue(fake.requests.isEmpty)
     }
 
-    // MARK: - Download (GET /api/v1/files/{id})
+    // MARK: - Download (GET /api/v1/files/{id}) — streamed to disk
 
-    func test_download_returns_bytes_and_digest_header() async throws {
+    func test_download_streams_to_destination_and_returns_digest_header() async throws {
         let baseURL = try XCTUnwrap(URL(string: "https://server.example"))
         let body = Data("stored file bytes".utf8)
         let fake = TransportFake(
@@ -125,11 +125,19 @@ final class FilesClientTests: XCTestCase {
         )
         let client = FilesClient(baseURL: baseURL, transport: fake, tokens: tokens)
         try await tokens.save("tok-123")
+        let destination = FileManager.default.temporaryDirectory
+            .appendingPathComponent("herald-download-\(UUID().uuidString).bin")
 
-        let result = try await client.download(fileId: "f1e2d3")
+        let result = try await client.download(fileId: "f1e2d3", to: destination)
+        defer { try? FileManager.default.removeItem(at: destination) }
 
-        XCTAssertEqual(result.data, body)
         XCTAssertEqual(result.sha256, "cafebabe")
+        XCTAssertEqual(result.byteCount, Int64(body.count))
+        XCTAssertEqual(try Data(contentsOf: destination), body)
+        XCTAssertTrue(
+            fake.returnedFiles.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) },
+            "the transport's file was moved, not left behind"
+        )
 
         let request = try XCTUnwrap(fake.requests.first)
         XCTAssertEqual(request.httpMethod, "GET")
@@ -142,26 +150,36 @@ final class FilesClientTests: XCTestCase {
         let fake = TransportFake(status: 200, body: Data("bytes".utf8))
         let client = FilesClient(baseURL: baseURL, transport: fake, tokens: tokens)
         try await tokens.save("tok-123")
+        let destination = FileManager.default.temporaryDirectory
+            .appendingPathComponent("herald-download-\(UUID().uuidString).bin")
 
-        let result = try await client.download(fileId: "f1e2d3")
+        let result = try await client.download(fileId: "f1e2d3", to: destination)
+        defer { try? FileManager.default.removeItem(at: destination) }
 
         XCTAssertNil(result.sha256, "callers treat the absent header as an error")
     }
 
-    func test_download_non_200_is_typed_error() async throws {
+    func test_download_non_200_is_typed_error_and_touches_nothing() async throws {
         let baseURL = try XCTUnwrap(URL(string: "https://server.example"))
         let fake = TransportFake(status: 404)
         let client = FilesClient(baseURL: baseURL, transport: fake, tokens: tokens)
         try await tokens.save("tok-123")
+        let destination = FileManager.default.temporaryDirectory
+            .appendingPathComponent("herald-download-\(UUID().uuidString).bin")
 
         do {
-            _ = try await client.download(fileId: "f1e2d3")
+            _ = try await client.download(fileId: "f1e2d3", to: destination)
             XCTFail("expected server(404)")
         } catch let error as APIError {
             XCTAssertEqual(error, .server(404))
         } catch {
             XCTFail("unexpected error \(error)")
         }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+        XCTAssertTrue(
+            fake.returnedFiles.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) },
+            "an error answer's file is discarded, never left behind"
+        )
     }
 
     func test_download_without_token_is_error() async throws {
@@ -170,7 +188,11 @@ final class FilesClientTests: XCTestCase {
         let client = FilesClient(baseURL: baseURL, transport: fake, tokens: tokens)
 
         do {
-            _ = try await client.download(fileId: "f1e2d3")
+            _ = try await client.download(
+                fileId: "f1e2d3",
+                to: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("herald-download-\(UUID().uuidString).bin")
+            )
             XCTFail("expected notAuthenticated")
         } catch let error as APIError {
             XCTAssertEqual(error, .notAuthenticated)

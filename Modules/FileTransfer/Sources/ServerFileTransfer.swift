@@ -1,11 +1,13 @@
 // ServerFileTransfer (Plan 4 Task 11): the server transport fallback.
 // Upload streams the file from disk (digest computed in 64 KiB chunks, body
 // handed to URLSession as an InputStream) and verifies the server's digest;
-// download verifies the X-Herald-Sha256 header against the received bytes
-// before anything is written to the destination. Files over the server's
-// 100 MB cap are rejected before any network call. Each direction also has
-// a progress-capable variant that reports the body's bytes as they move.
-// Nothing is logged except what FilesClient already logs
+// download streams the body to a staging file next to the destination,
+// verifies the X-Herald-Sha256 header over that file, and only then moves
+// it onto the destination — the bytes never sit in memory as one Data and
+// nothing is left behind unless the digest verified. Files over the
+// server's 100 MB cap are rejected before any network call. Each direction
+// also has a progress-capable variant that reports the body's bytes as
+// they move. Nothing is logged except what FilesClient already logs
 // (method/URL/status).
 
 import CryptoKit
@@ -54,10 +56,13 @@ public struct ServerFileTransfer: Sendable {
         return reply
     }
 
-    /// Downloads `fileId` to `destination`, verifying the X-Herald-Sha256
-    /// header before writing anything; the destination is not touched on a
-    /// digest mismatch. A response without the header is unverifiable and
-    /// therefore an error.
+    /// Downloads `fileId` to `destination`, streaming the bytes to disk the
+    /// whole way: a staging file next to the destination receives the body,
+    /// the X-Herald-Sha256 header is verified over that file, and only then
+    /// is it moved onto the destination — the destination is not touched
+    /// unless the bytes are verified, and nothing is left behind on any
+    /// failure. A response without the header is unverifiable and therefore
+    /// an error.
     public func download(fileId: String, destination: URL) async throws {
         try await download(fileId: fileId, destination: destination, progress: { _ in })
     }
@@ -69,17 +74,23 @@ public struct ServerFileTransfer: Sendable {
         destination: URL,
         progress: @escaping TransferProgressReport
     ) async throws {
-        let (data, header) = try await files.download(fileId: fileId) { transferred, total in
+        let staging = destination.deletingLastPathComponent()
+            .appendingPathComponent("herald-staging-\(UUID().uuidString)", isDirectory: false)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let (header, _) = try await files.download(fileId: fileId, to: staging) { transferred, total in
             progress(TransferProgress(fileId: fileId, bytesTransferred: transferred, totalBytes: total))
         }
         guard let expected = header else {
             throw TransferError.digestMissing
         }
-        let actual = FileDigest.sha256Hex(data)
+        let actual = try FileDigest.sha256Hex(fileURL: staging)
         guard actual == expected else {
             throw TransferError.digestMismatch(expected: expected, actual: actual)
         }
-        try data.write(to: destination)
+        // Overwrite the way the buffered path's data.write(to:) did; the
+        // move inside the destination's directory is an atomic rename.
+        try? FileManager.default.removeItem(at: destination)
+        try FileManager.default.moveItem(at: staging, to: destination)
     }
 
     private static func fileSize(_ url: URL) throws -> Int64 {
@@ -92,7 +103,7 @@ public struct ServerFileTransfer: Sendable {
 }
 
 /// Streaming SHA-256 (module-internal): the upload path digests the file in
-/// 64 KiB chunks from disk, the download path the received bytes.
+/// 64 KiB chunks from disk, the download path the staged file.
 enum FileDigest {
     static func sha256Hex(fileURL: URL) throws -> String {
         let handle: FileHandle

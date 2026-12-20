@@ -22,15 +22,16 @@ struct LiveFileReceiving: FileReceiving {
         try await download(file, progress: { _ in })
     }
 
-    /// ServerFileTransfer verifies the digest before it writes anything and
-    /// reports the received bytes under the file's own id.
+    /// ServerFileTransfer verifies the digest over the staged file before
+    /// it touches the destination and reports the received bytes under the
+    /// file's own id; the verified file is moved into the store — the
+    /// fetched bytes are never held in memory.
     func download(_ file: FileMeta, progress: @escaping TransferProgressReport) async throws -> URL {
         let fetched = FileManager.default.temporaryDirectory
             .appendingPathComponent("herald-fetched-\(UUID().uuidString)", isDirectory: false)
-        try await server.download(fileId: file.fileId, destination: fetched, progress: progress)
         defer { try? FileManager.default.removeItem(at: fetched) }
-        let bytes = try Data(contentsOf: fetched)
-        guard let kept = store.save(bytes, name: file.name, sha256: file.sha256),
+        try await server.download(fileId: file.fileId, destination: fetched, progress: progress)
+        guard let kept = store.save(fileAt: fetched, name: file.name, sha256: file.sha256),
               let shown = held(kept)
         else {
             throw FileReceivingError.notKept
