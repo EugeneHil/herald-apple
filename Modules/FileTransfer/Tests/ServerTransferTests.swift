@@ -32,7 +32,7 @@ final class FilesTransportFake: HTTPTransport, @unchecked Sendable {
         self.answer = answer
     }
 
-    func data(for _: URLRequest) async throws -> (Data, URLResponse) {
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         let body = Self.readStreamedBody(request)
         lock.withLock {
             recorded.append(Call(request: request, body: body))
