@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-17
+- Amendment 2026-12-20: the submodule is pinned to herald-core `develop`, not to tag `v0.1.0` as the text below records; the next tag is the owner's release decision. The current pin is the "Core" bullet in `CLAUDE.md`.
 
 ## Context
 

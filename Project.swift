@@ -117,8 +117,8 @@ private let coreBridge = Target.target(
         ]
     ),
     scripts: [
-        // Builds the herald-core submodule (pin: develop b9360df, the
-        // project-rename commit) for this platform
+        // Builds the herald-core submodule (pin: develop 64ff42e, the
+        // develop tip, docs-only past the project rename) for this platform
         // into Derived/core/$(PLATFORM_NAME)/libherald_core.a (ADR-0004).
         // CMake's own incremental state makes re-running this every build
         // cheap, so the script phase declares no dependency analysis.
