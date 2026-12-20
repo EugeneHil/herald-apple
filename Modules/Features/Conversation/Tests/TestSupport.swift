@@ -252,12 +252,14 @@ final class FileSendingFake: FileSending, @unchecked Sendable {
 }
 
 /// The conversation's file-receive seam: answers with the local copies the
-/// test registered, records downloads, and can park them until released.
+/// test registered, records downloads, can park them until released, and
+/// records the copies the preview let go.
 /// The progress-capable download reports `downloadProgress` first.
 final class FileReceivingFake: FileReceiving, @unchecked Sendable {
     private let lock = NSLock()
     private var copies: [String: URL] = [:]
     private var recorded: [FileMeta] = []
+    private var letGo: [URL] = []
     private let gate = AsyncStream<Void>.makeStream()
     /// The reporter of the progress-capable download in flight.
     private var downloadReporter: TransferProgressReport?
@@ -310,8 +312,17 @@ final class FileReceivingFake: FileReceiving, @unchecked Sendable {
         gate.continuation.yield(())
     }
 
+    func previewEnded(for url: URL) {
+        lock.withLock { letGo.append(url) }
+    }
+
     var downloads: [FileMeta] {
         lock.withLock { recorded }
+    }
+
+    /// The copies the preview let go, in order.
+    var released: [URL] {
+        lock.withLock { letGo }
     }
 }
 

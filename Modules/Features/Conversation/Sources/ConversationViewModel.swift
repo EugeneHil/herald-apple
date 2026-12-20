@@ -142,11 +142,14 @@ public final class ConversationViewModel {
         }
     }
 
+    /// Stops the streams; a file preview still open is dismissed with the
+    /// screen, so its copy is let go.
     public func stop() {
         eventsTask?.cancel()
         transfersTask?.cancel()
         eventsTask = nil
         transfersTask = nil
+        dismissPreview()
     }
 
     /// Rebuilds the rows from the store (history is seq-ordered) with the

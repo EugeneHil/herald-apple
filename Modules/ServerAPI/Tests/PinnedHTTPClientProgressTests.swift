@@ -273,7 +273,10 @@ final class PinnedHTTPClientProgressTests: XCTestCase {
         } catch {
             XCTAssertEqual((error as? URLError)?.code, .cancelled)
         }
-        XCTAssertEqual(ChunkedStubURLProtocol.stopCount, 1, "the session's task was cancelled")
+        // The session stops the protocol on its own queue, which may answer
+        // after the exchange has already returned to the caller.
+        let stopped = await waitUntil { ChunkedStubURLProtocol.stopCount == 1 }
+        XCTAssertTrue(stopped, "the session's task was cancelled")
     }
 
     private func isMonotonic(_ reports: [ByteReport]) -> Bool {
