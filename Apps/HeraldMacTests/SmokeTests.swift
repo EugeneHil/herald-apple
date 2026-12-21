@@ -4,7 +4,7 @@
 // and the launch smoke — the test host boots the real app, which seeds a
 // synthetic session and composes the chats phase.
 
-import Calls
+@testable import Calls
 @testable import HeraldMac
 import ServerAPI
 import XCTest
@@ -109,15 +109,8 @@ final class LaunchSmokeTests: XCTestCase {
         // synthetic session and composed the graph from the root view's
         // task. The signaling client's background reconnect loop against
         // the unroutable smoke host is harmless.
-        let deadline = Date().addingTimeInterval(10)
-        while !(RootState.shared?.phase == .chats && RootState.shared?.graph != nil) {
-            guard Date() < deadline else {
-                XCTFail("the app did not reach the chats phase within 10 s")
-                return
-            }
-            try await Task.sleep(nanoseconds: 50_000_000)
-        }
-        let graph = try XCTUnwrap(RootState.shared?.graph)
+        let root = try await Self.launchedRoot()
+        let graph = try XCTUnwrap(root.graph)
         XCTAssertEqual(graph.config.username, "smoke-user")
         XCTAssertEqual(graph.deviceId, "42")
         XCTAssertFalse(graph.callLayout.showsCallScreen)
@@ -144,5 +137,74 @@ final class LaunchSmokeTests: XCTestCase {
             UserDefaults.standard.data(forKey: marker),
             "a write through the test host's launch store reached the real defaults"
         )
+    }
+
+    func test_call_state_selects_the_sidebar_conversation() throws {
+        // Spec 4.7: the conversation is a sidebar during a call. The shell
+        // hands every call-state change to the root, which keeps the
+        // selection in step (MacShellLayoutTests covers the rules).
+        let root = try XCTUnwrap(RootState.shared)
+        let graph = try XCTUnwrap(root.graph)
+        let layout = graph.callLayout
+        defer {
+            // Leave the host's shell as the launch left it.
+            root.deselect()
+            layout.update(.idle)
+            root.callLayoutChanged(layout)
+        }
+
+        // A call rings with no conversation open: the sidebar shows the
+        // caller's.
+        layout.update(Self.callState(.incomingRinging, peer: "bob"))
+        root.callLayoutChanged(layout)
+        XCTAssertEqual(root.selectedPeer, "bob")
+        XCTAssertNotNil(root.conversationViewModel, "the sidebar's conversation is composed")
+
+        // Another chat picked from the list during the call becomes the
+        // selection; later snapshots of the call do not reopen the
+        // caller's...
+        root.select(peer: "alice")
+        layout.update(Self.callState(.active, peer: "bob"))
+        root.callLayoutChanged(layout)
+        XCTAssertEqual(root.selectedPeer, "alice")
+
+        // ...and it stays once the call ends.
+        layout.update(Self.callState(.ended, peer: "bob", endReason: .normal))
+        root.callLayoutChanged(layout)
+        XCTAssertEqual(root.selectedPeer, "alice")
+        XCTAssertNotNil(root.conversationViewModel)
+        root.deselect()
+
+        // A call that ends unanswered takes the conversation it opened
+        // with it.
+        layout.update(Self.callState(.incomingRinging, peer: "carol"))
+        root.callLayoutChanged(layout)
+        XCTAssertEqual(root.selectedPeer, "carol")
+        layout.update(Self.callState(.ended, peer: "carol", endReason: .missed))
+        root.callLayoutChanged(layout)
+        XCTAssertNil(root.conversationViewModel)
+    }
+
+    /// The launched app's root (the launch smoke's precondition): the app
+    /// booted as this bundle's test host, its root seeded the synthetic
+    /// session and composed the graph from the root view's task.
+    private static func launchedRoot() async throws -> RootState {
+        let deadline = Date().addingTimeInterval(10)
+        while !(RootState.shared?.phase == .chats && RootState.shared?.graph != nil) {
+            guard Date() < deadline else {
+                XCTFail("the app did not reach the chats phase within 10 s")
+                break
+            }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        return try XCTUnwrap(RootState.shared)
+    }
+
+    private static func callState(
+        _ kind: CallState.Kind,
+        peer: String,
+        endReason: CallEndReason? = nil
+    ) -> CallState {
+        CallState(kind: kind, callId: "c1", peer: peer, video: false, endReason: endReason)
     }
 }

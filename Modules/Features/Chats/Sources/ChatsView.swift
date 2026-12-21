@@ -11,6 +11,10 @@ public struct ChatsView: View {
     /// each row becomes a button that hands over the peer. Nil keeps the
     /// part-1 look-and-feel exactly.
     public var onSelect: ((String) -> Void)?
+    /// The selected conversation's peer (the Mac window during a call,
+    /// spec §4.7): its row is highlighted so the list shows which
+    /// conversation the other panes display. Nil keeps the plain list.
+    public var selectedPeer: String?
     @State private var query = ""
     @State private var searchTask: Task<Void, Never>?
 
@@ -50,6 +54,7 @@ public struct ChatsView: View {
                             rowLabel(row)
                         }
                         .buttonStyle(.plain)
+                        .listRowBackground(rowBackground(for: row))
                     } else {
                         rowLabel(row)
                     }
@@ -89,6 +94,16 @@ public struct ChatsView: View {
                 }
             }
             .listStyle(.plain)
+        }
+    }
+
+    /// The selected row's highlight; nothing keeps the row's default
+    /// background.
+    @ViewBuilder
+    private func rowBackground(for row: ChatSummary) -> some View {
+        if selectedPeer == row.peer {
+            Rectangle()
+                .fill(Color.accentColor.opacity(0.15))
         }
     }
 

@@ -287,6 +287,7 @@
 - [x] **Step 2: Run** → Expected: FAIL.
 - [x] **Step 3: Implement** — views and roots; keep `try!`/force unwraps out (CLAUDE.md).
   - As shipped: No HeraldApp.swift — @main lives in each AppRoot.swift; the Mac app is one window (Chats -> Conversation -> CallScreen), no sidebar.
+  - As shipped (in-call layout, #48): the Mac half of spec §4.7 landed later. During a call the window keeps its shell — the chats list as a sidebar on the left, the call in the middle with the same overlay and tray, the conversation as a sidebar on the right (`MacShellLayout` decides the panes, `InCallPanes` draws them; outside a call the shell is unchanged, and iOS keeps the full-screen call). A call that starts with no conversation open shows the caller's; once the call is answered it stays as the selection, unanswered it closes with the call. Below 768 pt the call keeps its 288 pt minimum and one sidebar shows beside it — the conversation first; the toggles above the panes pick which.
 - [x] **Step 4: Run** — Expected: PASS; both apps boot in simulator and on macOS; `Scripts/ci-local.sh` green.
 - [x] **Step 5: Commit** — branch `feature/LNK-39-call-ui-roots`; `feat: call UI and composition roots for both apps`.
   - As shipped: Landed as two commits — 6868853 (call UI module) and 0a99d39 (composition roots).

@@ -198,3 +198,25 @@ final class EventFanoutTests: XCTestCase {
         XCTAssertEqual(primary.incoming.count, 0, "reports before the binding are not replayed")
     }
 }
+
+/// The layout input the app roots read (spec 4.7): the Mac shell shows the
+/// conversation with the caller beside the call, so the layout state names
+/// the call's peer next to its kind.
+@MainActor
+final class CallLayoutStateTests: XCTestCase {
+    func test_layout_state_names_the_call_peer() {
+        let layout = CallLayoutState()
+        XCTAssertEqual(layout.peer, "", "no call, no peer")
+
+        layout.update(CallState(kind: .incomingRinging, callId: "c1", peer: "bob", video: false, endReason: nil))
+        XCTAssertTrue(layout.showsCallScreen)
+        XCTAssertEqual(layout.peer, "bob", "the shell learns whom the call is with")
+
+        layout.update(CallState(kind: .ended, callId: "c1", peer: "bob", video: false, endReason: .missed))
+        XCTAssertFalse(layout.showsCallScreen)
+        XCTAssertEqual(layout.peer, "bob", "the ended snapshot still names the call")
+
+        layout.update(.idle)
+        XCTAssertEqual(layout.peer, "", "the idle snapshot clears it")
+    }
+}
