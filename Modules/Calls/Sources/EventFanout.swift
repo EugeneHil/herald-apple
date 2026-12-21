@@ -146,13 +146,17 @@ public func fanoutMap<Source: Sendable, Destination: Sendable>(
 }
 
 /// The call-layout input the app roots read to decide when the call screen
-/// replaces the shell (sidebar/chats). Fed by a callState multiplexer
-/// branch; reading is free of the coordinator's single-consumer stream.
+/// replaces the shell (iOS) or sits between its sidebars (Mac, spec 4.7).
+/// Fed by a callState multiplexer branch; reading is free of the
+/// coordinator's single-consumer stream.
 @MainActor
 @Observable
 public final class CallLayoutState {
     /// The layout-relevant part of the newest call snapshot.
     public private(set) var kind: CallState.Kind = .idle
+    /// Whom the newest snapshot's call is with ("" when idle): the Mac
+    /// shell shows that conversation beside the call.
+    public private(set) var peer: String = ""
 
     public init() {}
 
@@ -165,5 +169,6 @@ public final class CallLayoutState {
     /// loop; public because the app targets feed their own branches).
     public func update(_ state: CallState) {
         kind = state.kind
+        peer = state.peer
     }
 }
