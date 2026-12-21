@@ -156,10 +156,13 @@ owner runs `herald-server calls list` and `calls show <callId>` on the VPS
 
 - [ ] Both calls of the session were ended through the app UI, so the stored
       end reasons are real; note which side hung up each call.
-- [ ] The values in `calls list` (setup time, candidate type, RTT, loss, end
-      reason) match what the stats overlay showed live during the calls and
-      the notes from items 3–5. Screenshot of the `calls list` output next to
-      an overlay screenshot.
+- [ ] `calls list` prints one row per stored report —
+      `<callId> <fromUser> <receivedAt> duration= setupMs= candidate= endReason=`
+      (`-` means the report omitted the field; there are no RTT/loss columns).
+      The candidate type and end reason match what the stats overlay showed
+      live during the calls and the notes from items 3–5; RTT and loss are
+      read from the raw report JSON via `calls show <callId>`. Screenshot of
+      the `calls list` output next to an overlay screenshot.
 
 ## Item 10 - Code walkthrough
 

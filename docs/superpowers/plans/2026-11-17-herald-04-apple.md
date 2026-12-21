@@ -323,6 +323,7 @@
 - [ ] **Step 2: Real-device setup (owner)** — the VPS runs the released server + coturn; owner runs `invite create` twice on the VPS; the iOS app is installed on the owner's iPhone from Xcode with the Personal Team (owner trusts the developer profile); profile expiry/refresh recorded in the checklist.
 - [ ] **Step 3: Execute spec §10 items 1–10** with the owner (iPhone on LTE, Mac on Wi-Fi): offline delivery, CallKit cellular call with relay/direct stats, in-call chat + 20 MB P2P file, network change ≤ 5 s, audio route switching + mute + microphone indicator, file via server, server-failure mid-call, analytics via `calls list`, code walkthrough rows. Record every row in `docs/e2e-checklist.md`; failures loop back through fix branches (`fix/LNK-<n>-…`) before the release.
 - [ ] **Step 4: Release** — PR `develop → main` (`chore: release herald-apple v0.1.0`); after the owner approves, merge and tag `v0.1.0`.
+  - Ordering: execute Step 5 first — its outcomes PR merges before this release PR (the step numbers list Release fourth, the merge order is outcomes → release; see Step 5's note and runbook Phase E).
 - [ ] **Step 5: Commit the recorded outcomes** — branch `feature/LNK-41-e2e-release`; `docs: record v0.1 e2e scenario results`; PR to `develop` (merged before the release PR).
 
 ---

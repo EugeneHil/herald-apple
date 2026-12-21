@@ -135,7 +135,7 @@ Prebuilt binary `stasel/WebRTC` (xcframework for iOS and macOS) via Swift Packag
 - **Stack [proposed]:** Boost.Beast/Asio (HTTPS and WSS on one port), OpenSSL, SQLite, nlohmann/json; vcpkg manifest on Windows. Code avoids WinAPI except where a store or service wrapper requires it.
 - **Port:** 443 if free on the VPS, otherwise a configured port **[builder: check the VPS]**.
 - **Accounts [owner]:** invite codes only. `herald-server invite create [--user <name>]` prints a one‑time code (expires in 24 h **[proposed]**). The app registers with code + username and receives a random device token (shown once, stored hashed with SHA‑256 on the server, in the Keychain on the device). Contacts are found by username. **One device per user in v0.1 [proposed]:** registering with a new invite for an existing username revokes the previous device (its socket is closed); the new device syncs the full history from `seq 0`. Multi‑device fan‑out is roadmap.
-- **Invite link and pin [proposed]:** `invite create` prints one `herald://join?host=…&port=…&pin=<SPKI>&code=…` link (and a QR in the terminal). Onboarding accepts only this link (paste or scan), so the very first request is already pinned; there is no trust‑on‑first‑use. `device list/revoke`, `user list` in the CLI; revocation takes effect immediately (open sockets are closed).
+- **Invite link and pin [proposed]:** `invite create` prints one `herald://join?host=…&port=…&pin=<SPKI>&code=…` link (and a QR in the terminal). Onboarding accepts only this link (paste — QR scanning is cut in v0.1, the terminal QR is decorative), so the very first request is already pinned; there is no trust‑on‑first‑use. `device list/revoke`, `user list` in the CLI; revocation takes effect immediately (open sockets are closed).
 - **Endpoints:**
 
   | Path | Caller | Purpose |
@@ -148,7 +148,7 @@ Prebuilt binary `stasel/WebRTC` (xcframework for iOS and macOS) via Swift Packag
   | `GET /api/v1/users?prefix=` | app | find contacts by username |
 
 - **Server logic:** routes signaling between the two parties of a call and keeps a call registry built on the core state machine (busy detection, ring timeout, cleanup when a socket drops); stores messages and assigns `seq`; delivers on connect; tracks presence (online if a socket is open).
-- **Calls analytics [proposed]:** `herald-server calls list|show <id>` prints duration, setup time, candidate type, average/peak RTT, loss, bitrate and end reason from the stored reports.
+- **Calls analytics [proposed]:** `herald-server calls list` prints one row per stored report — `<callId> <fromUser> <receivedAt> duration= setupMs= candidate= endReason=` (`-` when the report omits a field); `calls show <id>` prints the stored report JSON verbatim. RTT, loss and bitrate are visible in the report JSON only, not as `list` columns.
 - **Storage:** SQLite file in the data directory; files on disk under the data directory, named by id; schema migrations versioned.
 - **Limits:** frames ≤ 64 KiB, per‑connection message rate limit, failed‑auth throttling per address, max sockets per device.
 - **Config:** JSON file + environment variables (env wins); only `config.example.json` is committed (§6).
@@ -208,7 +208,7 @@ Mockup A "Native Calm" (Apple‑native greys, iOS blue accent, glass controls), 
 - **Cloud sessions [proposed]:** only `herald-core` and `herald-server` tasks (Linux dev build).
 - **GitHub Actions:** build, tests, coverage, linters, gitleaks, design‑token freshness, `tuist graph` artifact; Dependabot for Actions and submodules.
 - **CI minutes budget [proposed]:** gitleaks and Linux‑able jobs run on `ubuntu-latest` (cheapest); macOS jobs run only on pull requests to `develop`/`main` (not on every push), with Tuist/SPM/CMake caches and path filters; Windows jobs only for `herald-core` and `herald-server`. Full local test runs (`scripts/ci-local.sh` per repo) are required before opening a PR so CI rarely has to rerun.
-- **VPS preparation (plan task, done together with the owner):** firewall rules for the server port, TURN 3478 UDP/TCP and the relay range; TLS cert generated on the VPS and SPKI pin computed; server and TURN registered as Windows services.
+- **VPS preparation (plan task, done together with the owner):** firewall rules for the server port, TURN 3478 UDP/TCP and the relay range; TLS cert generated on the VPS and SPKI pin computed; the server registered as a Windows service. coturn runs hidden in‑session per `herald-apple/docs/turn-setup.md` §2 — no TURN service registration in v0.1.
 - **Server deployment:** on tag `vX.Y.Z` in `herald-server` → build on `windows-latest` → deploy over SSH with the deploy key from the protected environment → restart the service. No self‑hosted runner.
 
 ## 9. Plan series [proposed]
@@ -219,13 +219,13 @@ Mockup A "Native Calm" (Apple‑native greys, iOS blue accent, glass controls), 
 ## 10. v0.1 acceptance scenario [proposed]
 1. **Setup:** on the VPS `invite create` twice; the Mac registers as `eugene`, the iPhone as `anna`. They find each other by username.
 2. **Offline delivery:** the iPhone app is closed; the Mac sends two messages. Opening the iPhone app delivers them in order; the Mac shows "Delivered", then "Read" once the conversation is opened.
-3. **Call over cellular:** iPhone on LTE (Wi‑Fi off), app open. The Mac starts a video call → the iPhone shows the CallKit incoming screen → answer → two‑way video and audio. The stats overlay shows a `relay` candidate pair, bitrate and RTT.
+3. **Call over cellular:** iPhone on LTE (Wi‑Fi off), app open. The Mac starts a video call → the iPhone shows the CallKit incoming screen → answer → two‑way video and audio. The stats overlay shows the candidate pair, bitrate and RTT — record the observed pair: TURN is the fallback path, so a direct `host` pair is a valid outcome (the spike saw `host` on MTS LTE with relay‑only off).
 4. **In‑call chat and file:** the Mac sends a message and a 20 MB file during the call → it arrives peer‑to‑peer with progress; SHA‑256 verified; opens on the iPhone.
 5. **Network change:** the iPhone turns Wi‑Fi on mid‑call → ICE restart; media resumes within ≤ 5 s without hanging up.
 6. **Audio:** switch to speaker and back from the call screen; mute from the CallKit screen is reflected in the app; after hangup the microphone indicator turns off.
 7. **File via server:** with the iPhone app closed, the Mac sends a file; it is delivered when the app opens.
 8. **Server failure mid‑call:** stop the `herald-server` service (TURN keeps running) during a call → media continues; hangup still works via the data channel; after restart the apps reconnect (backoff) and pending messages flow.
-9. **Analytics:** `herald-server calls list` shows both calls with setup time, candidate type, RTT, loss and end reason.
+9. **Analytics:** `herald-server calls list` lists both calls (call id, from‑user, received‑at, `duration`/`setupMs`/`candidate`/`endReason`); RTT and loss are read from `calls show <callId>`.
 10. **Code walkthrough:** Tuist module graph, green CI in all three repos, README with diagram and roadmap.
 
 ## 11. Left to the builder
