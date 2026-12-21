@@ -113,7 +113,10 @@ final class LoopbackHTTPServer: @unchecked Sendable {
             return
         }
         let delay: TimeInterval = index == 0 ? 0 : answer.chunkDelay
-        let deliver = {
+        // The closure crosses into `queue`, so it is `@Sendable` by
+        // annotation: a bare `let` infers a plain function type that the CI
+        // toolchain refuses to convert at the `asyncAfter` call.
+        let deliver: @Sendable () -> Void = {
             connection.send(content: parts[index], completion: .contentProcessed { _ in
                 sendPart(index + 1, parts: parts, answer: answer, connection: connection)
             })
