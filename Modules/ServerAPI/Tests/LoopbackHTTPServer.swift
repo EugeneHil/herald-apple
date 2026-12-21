@@ -104,24 +104,25 @@ final class LoopbackHTTPServer: @unchecked Sendable {
         }
         // The head goes out at once; body chunks (when drip-feeding) wait
         // `chunkDelay` between sends while the connection stays open.
-        func send(_ index: Int) {
-            guard index < parts.count else {
-                connection.cancel()
-                return
-            }
-            let delay: TimeInterval = index == 0 ? 0 : answer.chunkDelay
-            let deliver = {
-                connection.send(content: parts[index], completion: .contentProcessed { _ in
-                    send(index + 1)
-                })
-            }
-            if delay > 0 {
-                queue.asyncAfter(deadline: .now() + delay, execute: deliver)
-            } else {
-                deliver()
-            }
+        sendPart(0, parts: parts, answer: answer, connection: connection)
+    }
+
+    private static func sendPart(_ index: Int, parts: [Data], answer: Answer, connection: NWConnection) {
+        guard index < parts.count else {
+            connection.cancel()
+            return
         }
-        send(0)
+        let delay: TimeInterval = index == 0 ? 0 : answer.chunkDelay
+        let deliver = {
+            connection.send(content: parts[index], completion: .contentProcessed { _ in
+                sendPart(index + 1, parts: parts, answer: answer, connection: connection)
+            })
+        }
+        if delay > 0 {
+            queue.asyncAfter(deadline: .now() + delay, execute: deliver)
+        } else {
+            deliver()
+        }
     }
 
     /// The request body, once the headers and the declared body have arrived.
