@@ -11,6 +11,11 @@ final class LoopbackHTTPServer: @unchecked Sendable {
         var status = 200
         var body = Data()
         var headers: [String: String] = [:]
+        /// When positive, the body is sent in chunks of this size with
+        /// `chunkDelay` between them — a drip-feed the client observes
+        /// while the response is still streaming.
+        var chunkSize = 0
+        var chunkDelay: TimeInterval = 0
     }
 
     private static let queue = DispatchQueue(label: "herald.loopback-http")
@@ -86,11 +91,41 @@ final class LoopbackHTTPServer: @unchecked Sendable {
             head += "\(name): \(value)\r\n"
         }
         head += "Content-Length: \(answer.body.count)\r\nConnection: close\r\n\r\n"
-        var response = Data(head.utf8)
-        response.append(answer.body)
-        connection.send(content: response, completion: .contentProcessed { _ in
+        var parts = [Data(head.utf8)]
+        if answer.chunkSize > 0 {
+            var offset = 0
+            while offset < answer.body.count {
+                let end = min(offset + answer.chunkSize, answer.body.count)
+                parts.append(answer.body.subdata(in: offset ..< end))
+                offset = end
+            }
+        } else {
+            parts.append(answer.body)
+        }
+        // The head goes out at once; body chunks (when drip-feeding) wait
+        // `chunkDelay` between sends while the connection stays open.
+        sendPart(0, parts: parts, answer: answer, connection: connection)
+    }
+
+    private static func sendPart(_ index: Int, parts: [Data], answer: Answer, connection: NWConnection) {
+        guard index < parts.count else {
             connection.cancel()
-        })
+            return
+        }
+        let delay: TimeInterval = index == 0 ? 0 : answer.chunkDelay
+        // The closure crosses into `queue`, so it is `@Sendable` by
+        // annotation: a bare `let` infers a plain function type that the CI
+        // toolchain refuses to convert at the `asyncAfter` call.
+        let deliver: @Sendable () -> Void = {
+            connection.send(content: parts[index], completion: .contentProcessed { _ in
+                sendPart(index + 1, parts: parts, answer: answer, connection: connection)
+            })
+        }
+        if delay > 0 {
+            queue.asyncAfter(deadline: .now() + delay, execute: deliver)
+        } else {
+            deliver()
+        }
     }
 
     /// The request body, once the headers and the declared body have arrived.

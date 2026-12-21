@@ -16,6 +16,7 @@ final class TransportFake: HTTPTransport, @unchecked Sendable {
     private let responder: @Sendable (URLRequest) -> (status: Int, body: Data)
     private let headers: [String: String]
     private var recorded: [URLRequest] = []
+    private var handedOut: [URL] = []
 
     init(status: Int, body: Data = Data(), headers: [String: String] = [:]) {
         responder = { _ in (status, body) }
@@ -44,9 +45,34 @@ final class TransportFake: HTTPTransport, @unchecked Sendable {
         return (answer.body, http)
     }
 
+    /// The file path: hands the canned body over as a real file on disk,
+    /// recording it so tests can assert the caller took it over (the file
+    /// is moved or removed, never left behind).
+    func file(
+        for request: URLRequest,
+        progress: @escaping HTTPProgress
+    ) async throws -> (fileURL: URL, response: URLResponse) {
+        let (data, response) = try await data(for: request)
+        let temp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("herald-fake-\(UUID().uuidString).bin")
+        try data.write(to: temp)
+        lock.withLock {
+            handedOut.append(temp)
+        }
+        progress(Int64(data.count), Int64(data.count))
+        return (temp, response)
+    }
+
     var requests: [URLRequest] {
         lock.withLock {
             recorded
+        }
+    }
+
+    /// The files `file(for:progress:)` handed to the caller.
+    var returnedFiles: [URL] {
+        lock.withLock {
+            handedOut
         }
     }
 }

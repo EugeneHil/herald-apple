@@ -2,10 +2,12 @@
 // PUT /api/v1/files (the reply is {"fileId","sha256","size"}; the server
 // caps uploads at 100 MB / per-user quota / 30-day TTL) and
 // GET /api/v1/files/{id} (the bytes plus the digest in X-Herald-Sha256).
-// Both are Bearer-authenticated like every other ServerAPI client. Uploads
-// stream from disk: the body rides an InputStream, so a 100 MB file never
-// sits in memory as one Data. Each endpoint also has a progress-capable
-// variant that reports the body's bytes while it moves.
+// Both are Bearer-authenticated like every other ServerAPI client. Neither
+// direction buffers the file in memory: uploads stream from disk (the
+// body rides an InputStream) and downloads stream to disk (the session's
+// download task hands over its temp file, which is moved to the
+// destination). Each endpoint also has a progress-capable variant that
+// reports the body's bytes while it moves.
 
 import Foundation
 
@@ -86,17 +88,21 @@ public struct FilesClient: Sendable {
         return FileUploadReply(fileId: reply.fileId, sha256: reply.sha256, size: reply.size)
     }
 
-    /// GETs the stored bytes; `sha256` is the server's X-Herald-Sha256 value
-    /// (nil when the header is absent, which callers treat as an error).
-    public func download(fileId: String) async throws -> (data: Data, sha256: String?) {
-        try await download(fileId: fileId, progress: noProgress)
+    /// GETs the stored bytes straight to a file on disk; `sha256` is the
+    /// server's X-Herald-Sha256 value (nil when the header is absent,
+    /// which callers treat as an error). The transport's finished file is
+    /// moved to `destination`, so the body never sits in memory as one
+    /// Data and nothing is left behind.
+    public func download(fileId: String, to destination: URL) async throws -> (sha256: String?, byteCount: Int64) {
+        try await download(fileId: fileId, to: destination, progress: noProgress)
     }
 
-    /// As `download(fileId:)`, reporting the body's bytes while they arrive.
+    /// As `download(fileId:to:)`, reporting the body's bytes while they arrive.
     public func download(
         fileId: String,
+        to destination: URL,
         progress: @escaping HTTPProgress
-    ) async throws -> (data: Data, sha256: String?) {
+    ) async throws -> (sha256: String?, byteCount: Int64) {
         let token = try await token()
         var request = URLRequest(
             url: baseURL
@@ -106,14 +112,26 @@ public struct FilesClient: Sendable {
         request.httpMethod = "GET"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await transport.data(for: request, progress: progress)
+        let (fileURL, response) = try await transport.file(for: request, progress: progress)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
         guard let http = response as? HTTPURLResponse else {
             throw APIError.malformedResponse
         }
         guard http.statusCode == 200 else {
             throw APIError.server(http.statusCode)
         }
-        return (data, http.value(forHTTPHeaderField: "X-Herald-Sha256"))
+        // Overwrite the way the buffered path's data.write(to:) did.
+        try? FileManager.default.removeItem(at: destination)
+        do {
+            try FileManager.default.moveItem(at: fileURL, to: destination)
+        } catch {
+            // The temp file may live on another volume: a rename cannot
+            // cross, a copy can.
+            try FileManager.default.copyItem(at: fileURL, to: destination)
+        }
+        let byteCount = (try? FileManager.default.attributesOfItem(atPath: destination.path))
+            .flatMap { $0[.size] as? NSNumber }?.int64Value ?? 0
+        return (http.value(forHTTPHeaderField: "X-Herald-Sha256"), byteCount)
     }
 
     private func token() async throws -> String {

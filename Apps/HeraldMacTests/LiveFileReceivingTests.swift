@@ -11,8 +11,9 @@ import Messaging
 import ServerAPI
 import XCTest
 
-/// Answers every request with the same 200 reply; nothing here reaches a
-/// network.
+/// Answers every request with the same 200 reply, its body handed over as
+/// a file on disk the way the real download path streams; nothing here
+/// reaches a network.
 private struct CannedTransport: HTTPTransport {
     let body: Data
 
@@ -27,6 +28,17 @@ private struct CannedTransport: HTTPTransport {
             throw URLError(.badServerResponse)
         }
         return (body, reply)
+    }
+
+    func file(
+        for request: URLRequest,
+        progress _: @escaping HTTPProgress
+    ) async throws -> (fileURL: URL, response: URLResponse) {
+        let (data, response) = try await data(for: request)
+        let temp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("herald-canned-\(UUID().uuidString).bin")
+        try data.write(to: temp)
+        return (temp, response)
     }
 }
 
@@ -53,6 +65,10 @@ private final class LosingStore: ReceivedFileStoring, @unchecked Sendable {
     }
 
     func save(_: Data, name _: String, sha256 _: String) -> URL? {
+        nil
+    }
+
+    func save(fileAt _: URL, name _: String, sha256 _: String) -> URL? {
         nil
     }
 

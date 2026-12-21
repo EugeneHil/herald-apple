@@ -6,7 +6,10 @@
 // headers or bodies (Review Focus 5: Authorization and token values are
 // never logged). The progress-capable exchange is an additive path on the
 // same session: a plain data task whose byte counters are observed while
-// the body moves, so the pinner stays the session's delegate.
+// the body moves, so the pinner stays the session's delegate. The file
+// path is the download-task sibling: the body streams onto disk as it
+// arrives, so a file download never sits in memory as one Data, and the
+// finished file is taken over into a temp file this layer owns.
 
 import Foundation
 import os
@@ -23,6 +26,11 @@ public protocol HTTPTransport: Sendable {
     func data(for request: URLRequest) async throws -> (Data, URLResponse)
     /// The same exchange, reporting the body's bytes as they move.
     func data(for request: URLRequest, progress: @escaping HTTPProgress) async throws -> (Data, URLResponse)
+    /// The file path: the response body lands on disk as it arrives (never
+    /// buffered whole in memory) and a finished file under the transport's
+    /// control is returned — the caller moves or removes it, so nothing is
+    /// left behind.
+    func file(for request: URLRequest, progress: @escaping HTTPProgress) async throws -> (fileURL: URL, response: URLResponse)
 }
 
 public extension HTTPTransport {
@@ -33,6 +41,16 @@ public extension HTTPTransport {
         progress _: @escaping HTTPProgress
     ) async throws -> (Data, URLResponse) {
         try await data(for: request)
+    }
+
+    /// The file path: a transport that cannot stream to disk answers
+    /// `malformedResponse` — there is no buffering fallback, so downloads
+    /// over it fail without writing anything.
+    func file(
+        for _: URLRequest,
+        progress _: @escaping HTTPProgress
+    ) async throws -> (fileURL: URL, response: URLResponse) {
+        throw APIError.malformedResponse
     }
 }
 
@@ -117,6 +135,18 @@ public final class PinnedHTTPClient: HTTPTransport, @unchecked Sendable {
         }
     }
 
+    /// The file path: a download task on the same session, so every trust
+    /// decision (the SPKI pin, fail closed) is the data paths'; the loading
+    /// system streams the body onto disk itself.
+    public func file(
+        for request: URLRequest,
+        progress: @escaping HTTPProgress
+    ) async throws -> (fileURL: URL, response: URLResponse) {
+        try await logged(request) {
+            try await FileDownloadExchange().file(for: request, on: session, progress: progress)
+        }
+    }
+
     /// Method, URL and status only — never headers, never bodies, so the
     /// Authorization value and the token cannot appear in any log line.
     private func logged(
@@ -130,6 +160,24 @@ public final class PinnedHTTPClient: HTTPTransport, @unchecked Sendable {
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             logger.info("\(method) \(url) -> \(status)")
             return (data, response)
+        } catch {
+            logger.error("\(method) \(url) failed")
+            throw error
+        }
+    }
+
+    /// The same never-log wrapper for the file path.
+    private func logged(
+        _ request: URLRequest,
+        _ exchange: () async throws -> (URL, URLResponse)
+    ) async throws -> (URL, URLResponse) {
+        let method = request.httpMethod ?? "GET"
+        let url = request.url?.absoluteString ?? "(no url)"
+        do {
+            let (fileURL, response) = try await exchange()
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            logger.info("\(method) \(url) -> \(status)")
+            return (fileURL, response)
         } catch {
             logger.error("\(method) \(url) failed")
             throw error
