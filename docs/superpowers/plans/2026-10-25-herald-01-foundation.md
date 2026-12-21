@@ -44,7 +44,8 @@
 **Interfaces:**
 - Produces: on PATH `gh` (authenticated, scopes incl. `repo`, `workflow`), `mise`, `tuist`, `cmake`, `ninja`, `clang-format`/`clang-tidy` (Homebrew `llvm`), `swiftlint`, `swiftformat`, `gitleaks`, `pre-commit`; Xcode 27 with the owner's Apple ID signed in (Personal Team).
 
-- [ ] **Step 1: Verify toolchain** — Run: `for t in gh mise cmake ninja swiftlint swiftformat gitleaks pre-commit xcodebuild; do command -v $t >/dev/null || echo MISSING $t; done; gh auth status` → Expected: no `MISSING`; `Logged in to github.com account EugeneHil`, token scopes include `repo` and `workflow`. Install anything missing with `brew install <name>`.
+- [x] **Step 1: Verify toolchain** — Run: `for t in gh mise cmake ninja swiftlint swiftformat gitleaks pre-commit xcodebuild; do command -v $t >/dev/null || echo MISSING $t; done; gh auth status` → Expected: no `MISSING`; `Logged in to github.com account EugeneHil`, token scopes include `repo` and `workflow`. Install anything missing with `brew install <name>`.
+  - Verified 2026-12-21: all nine tools on PATH (no `MISSING`); `gh auth status` → Logged in to github.com account EugeneHil, token scopes `gist`, `read:org`, `repo`, `workflow`. Note: `clang-format`/`clang-tidy` from the Interfaces bullet are not on PATH — they sit in the Homebrew llvm keg (`/opt/homebrew/opt/llvm/bin/`); they are not part of this step's check loop.
 - [x] **Step 2: Owner adds the Apple ID to Xcode** (Settings → Accounts) if not present; Verify: Xcode lists a "Personal Team".
 
 ### Task 2: Claude Code guard hook (TDD)
@@ -117,8 +118,10 @@
 - [x] **Step 1:** `git init -b develop` in `herald-apple` and `herald-server`; write the READMEs and ADR-0000; `herald-core/.gitignore` from the base.
 - [x] **Step 2:** `tooling/sync-shared.sh ../herald-apple` and `../herald-server`; run again → Expected: `git status` unchanged in both targets.
   - As shipped: The second-run "git status unchanged" check is not recorded anywhere.
-- [ ] **Step 3:** Run the workspace hygiene check `/Users/eugene/Mine/git/herald/hygiene.sh` (lives outside the repositories) → Expected: `clean`.
-- [ ] **Step 4:** In each repo: `pre-commit install --hook-type pre-commit --hook-type commit-msg`; `pre-commit run --all-files` → all `Passed`.
+- [x] **Step 3:** Run the workspace hygiene check `/Users/eugene/Mine/git/herald/hygiene.sh` (lives outside the repositories) → Expected: `clean`.
+  - Verified 2026-12-21: `hygiene.sh` → `clean`.
+- [x] **Step 4:** In each repo: `pre-commit install --hook-type pre-commit --hook-type commit-msg`; `pre-commit run --all-files` → all `Passed`.
+  - Verified 2026-12-21: hooks installed and `pre-commit run --all-files` passed every hook in herald-core, herald-server and herald-apple, no files modified.
 - [x] **Step 5: Owner** runs the bootstrap commit in each repo (the guard blocks the agent on `develop`): `! cd /Users/eugene/Mine/git/herald/<repo> && git add -A && git commit -m "chore: bootstrap repository" && git branch main`.
 - [x] **Step 6:** After the owner confirms publishing, run `../herald-core/tooling/github/bootstrap-repo.sh <repo> "<description>"` for each repo → Expected: summary lists the default branch set and states for rulesets either `applied` or `NOT applied`.
   - As shipped: Rulesets NOT applied (GitHub API answers HTTP 403 on private Free repos); only the guard hook enforces branch rules.
@@ -164,9 +167,11 @@ Spike rules: no tests, not merged; branch `spike/LNK-3-webrtc-callkit` in `heral
 - [x] **Step 1 (owner confirms each VPS action):** build coturn natively with MSVC via its CMake + vcpkg (`libevent`, `openssl`, `pthreads`); if that fails within ~1 h, install it in WSL2 instead. Config on the VPS only: `use-auth-secret`, `static-auth-secret=<generated on the VPS with a CSPRNG, 32+ bytes>`, `realm=herald`, `listening-port=3478`, `min-port=49160`, `max-port=49200`, `no-tls`, `no-cli`, `fingerprint`. Firewall: allow UDP/TCP 3478 and UDP 49160–49200.
   - As shipped: No WSL2 needed; dependencies libevent, OpenSSL 3, libmicrohttpd, SQLite3, pthreads-win32; PostgreSQL disabled.
 - [ ] **Step 2: Verify TURN** — from the Mac: `turnutils_uclient -u <username> -w <credential> -y <vps-ip>` (Homebrew `coturn` provides the client) → Expected: allocations succeed, 0 % loss.
+  - Needs the VPS (runbook Phase B re-creates coturn there); not runnable locally, left open.
 - [x] **Step 3: Verify the call** — point the spike apps at `ws://<vps-ip>:9000` and the TURN URL with credentials pasted from `turn-cred.py`; iPhone on LTE (Wi‑Fi off), Mac on home Wi‑Fi; set `iceTransportPolicy = .relay` for one run → Expected: call connects; `getStats` shows a `relay` candidate pair; note RTT and bitrate. Repeat with `.all` and note the selected pair type.
   - As shipped: Signaling went through PowerShell relay.ps1 with credentials from turn-cred.ps1; relay-only RTT/bitrate not recorded.
 - [ ] **Step 4: Verify secret hygiene** (Review Focus 5) — `grep -rn "static-auth-secret\|HERALD_TURN_SECRET=" /Users/eugene/Mine/git/herald` → no secret value anywhere on the Mac; the spike apps contain only pasted short-lived credentials; the relay and coturn are stopped and the relay port 9000 is closed in the firewall after the spike (coturn may stay as a service with the firewall rules if the owner agrees).
+  - Partially verified 2026-12-21: the grep over the workspace finds only key names, placeholders and generation code — no secret values on the Mac. The VPS-state clauses (relay/coturn stopped, port 9000 closed) were not re-verified; the runbook Phase B re-creates the coturn state from scratch.
 - [x] **Step 5: Record** — which TURN build path worked, Windows Server version, which ports are free (443 for the future server?), measured RTT/bitrate over relay, anything that blocked.
   - As shipped: ADR-0001 "Not recorded" lists the Windows Server version, port 443 availability and relay-only RTT/bitrate.
 
@@ -178,7 +183,8 @@ Spike rules: no tests, not merged; branch `spike/LNK-3-webrtc-callkit` in `heral
 
 - [x] **Step 1:** Write both documents from the recorded findings; no secrets, IP addresses replaced by `<vps-ip>`.
   - As shipped: ADR-0001 carries an extra "Not recorded" section.
-- [ ] **Step 2:** `/Users/eugene/Mine/git/herald/hygiene.sh` → `clean`; `pre-commit run --all-files` → `Passed`.
+- [x] **Step 2:** `/Users/eugene/Mine/git/herald/hygiene.sh` → `clean`; `pre-commit run --all-files` → `Passed`.
+  - Verified 2026-12-21: `hygiene.sh` → `clean`; `pre-commit run --all-files` passed every hook in all three repos, no files modified.
 - [x] **Step 3:** Push the spike branch (not merged). PR `docs: ADR-0001 WebRTC, CallKit and TURN spike` from `docs/LNK-4-adr-0001` → `develop`; merge only after the owner approves.
 
 ---
