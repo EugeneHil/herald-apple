@@ -22,7 +22,7 @@ What it does:
 - Opens Windows Firewall rules: UDP 3478, TCP 3478, UDP 49160–49200 (inbound).
 - Starts `turnserver.exe` hidden. coturn on Windows does not resolve a drive-letter absolute path after `-c`, so the script passes the config name relative to the working directory.
 
-**No Windows service in v0.1.** `setup-turn.ps1` starts `turnserver.exe` inside the current RDP/SSH session and nothing registers it as a Windows service, so coturn dies when that session closes (the spike deliberately skipped persistence). Keep the session open for the whole scenario window and check `tasklist | findstr turnserver` before relying on TURN. Registering a proper `HeraldTurn` service (spec §8's "server and TURN registered as Windows services") is roadmap, not done here.
+For production, register `turnserver.exe` as the `HeraldTurn` Windows service using NSSM after initial configuration. See section 9 of the [VPS deployment runbook](https://github.com/EugeneHil/herald-server/blob/develop/docs/deploy.md). The service uses the same working directory and relative configuration path, starts automatically, and restarts after crashes. Check `Get-Service HeraldTurn` and verify that the coturn process runs in session 0 before relying on TURN.
 
 Generated config (the options that mattered):
 
@@ -71,6 +71,6 @@ REST scheme, valid 1 h: `username = <unix-expiry>:spike`, `credential = base64(h
 
 ## 6. Teardown and security
 
-- The signaling relay (`relay.ps1`, port 9000) is spike-only: stop it and close port 9000 after testing. coturn keeps running only inside the session that started it — it is not registered as a Windows service in v0.1 (see §2).
+- The signaling relay (`relay.ps1`, port 9000) is spike-only: stop it and close port 9000 after testing. The production `HeraldTurn` service runs independently of the RDP/SSH session (see §2).
 - `turnserver.conf` holds the shared secret: owner-only ACL, never copied off the VPS, never committed.
 - `no-tls` was acceptable for the spike; revisit TLS for the product.
