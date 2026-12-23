@@ -56,6 +56,9 @@ public actor TransferCoordinator {
     /// fileId hex → transfer.
     var outgoing: [String: Outgoing] = [:]
     var incoming: [String: Incoming] = [:]
+    /// Completed, failed or cancelled inbound offers, retained until the
+    /// call ends so a duplicate offer cannot restart a finished transfer.
+    var terminalIncoming: [String: String] = [:]
     /// callId → fileId hex: one outgoing transfer per call at a time.
     var activeOutgoingCall: [String: String] = [:]
     /// callId → an in-flight server upload (one per call at a time).
@@ -137,8 +140,8 @@ public actor TransferCoordinator {
         let envelope = Self.envelope(
             HRLTypes.fileOffer, bodyJSON: offer.bodyJSON, ts: nowMs()
         )
-        try await signaling.send(envelope)
-        try? await channel.send(Data(envelope.wireJSON.utf8))
+        // Reserve the call before sending the offer: a peer may accept it
+        // or another send may enter this actor while signaling is suspended.
         peers[callId] = peer
         channels[callId] = channel
         outgoing[hex] = Outgoing(
@@ -152,6 +155,13 @@ public actor TransferCoordinator {
             task: nil
         )
         activeOutgoingCall[callId] = hex
+        do {
+            try await signaling.send(envelope)
+        } catch {
+            await discardOutgoing(fileId: hex)
+            throw error
+        }
+        try? await channel.send(Data(envelope.wireJSON.utf8))
         return hex
     }
 
@@ -242,6 +252,7 @@ public actor TransferCoordinator {
     private func receiveFileOffer(_ envelope: HRLEnvelope) async {
         guard let offer = try? HRLFileOffer.from(bodyJSON: envelope.bodyJSON),
               incoming[offer.fileId] == nil,
+              terminalIncoming[offer.fileId] == nil,
               let fileIdData = Hex.decode(offer.fileId)
         else {
             return
@@ -258,6 +269,10 @@ public actor TransferCoordinator {
         try? await signaling.send(accept)
         if let channel = channels[offer.callId] {
             try? await channel.send(Data(accept.wireJSON.utf8))
+        }
+        // An empty manifest has no chunk frames to drive completion.
+        if offer.manifest.size == 0 {
+            await finishIncomingIfDone(offer.fileId)
         }
     }
 

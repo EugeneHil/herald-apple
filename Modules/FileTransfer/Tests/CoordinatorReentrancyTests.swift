@@ -66,6 +66,27 @@ final class TransferCoordinatorReentrancyTests: XCTestCase {
         let rejection = await signaling.rejection
         XCTAssertEqual(rejection, .transferAlreadyActive)
     }
+
+    func test_failed_offer_releases_call_for_retry() async throws {
+        let url = try makeTempFile(name: "retry.bin", contents: Data())
+        defer { try? FileManager.default.removeItem(at: url) }
+        let coordinator = try makeCoordinator(
+            signaling: FailFirstOfferSignaling(),
+            recorder: RecorderFake(),
+            transport: FilesTransportFake { _ in
+                FilesTransportFake.CannedReply(status: 200, body: Data(), headers: [:])
+            }
+        )
+        let channel = LoopbackChannel()
+        do {
+            _ = try await coordinator.sendFile(fileURL: url, callId: callId, peer: peer, channel: channel)
+            XCTFail("expected first offer to fail")
+        } catch let error as TransferError {
+            XCTAssertEqual(error, .channelClosed)
+        }
+
+        _ = try await coordinator.sendFile(fileURL: url, callId: callId, peer: peer, channel: channel)
+    }
 }
 
 /// A fast peer answers an offer while the local signaling send is suspended.
@@ -110,5 +131,15 @@ private actor OverlappingOfferSignaling: TransferSignaling {
         } catch let error as TransferError {
             rejection = error
         }
+    }
+}
+
+private actor FailFirstOfferSignaling: TransferSignaling {
+    private var failed = false
+
+    func send(_ offered: HRLEnvelope) async throws {
+        guard offered.type == HRLTypes.fileOffer, !failed else { return }
+        failed = true
+        throw TransferError.channelClosed
     }
 }

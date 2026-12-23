@@ -74,9 +74,14 @@ public actor P2PFileReceiver {
         progressContinuation = continuation
         // An empty file's manifest is complete by definition: verify the
         // digest of the empty assembly right away.
-        if manifest.size == 0, let file = reassembler.takeIfCompleteAndValid() {
-            completedData = file
-            stateValue = .completed(bytes: Int64(file.count))
+        if manifest.size == 0 {
+            if let file = reassembler.takeIfCompleteAndValid() {
+                completedData = file
+                stateValue = .completed(bytes: Int64(file.count))
+            } else {
+                stateValue = .failed(.corrupted)
+            }
+            continuation.finish()
         } else {
             stateValue = .receiving(
                 bytesTransferred: 0,

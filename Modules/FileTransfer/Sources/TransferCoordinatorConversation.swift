@@ -50,6 +50,7 @@ extension TransferCoordinator: FileSending {
     public func endCall(callId: String) {
         channels.removeValue(forKey: callId)
         peers.removeValue(forKey: callId)
+        terminalIncoming = terminalIncoming.filter { $0.value != callId }
         for (fileId, entry) in outgoing where entry.callId == callId && entry.sender == nil {
             failOutgoing(fileId: fileId, callId: callId, reason: .channelClosed)
         }
