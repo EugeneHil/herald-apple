@@ -29,6 +29,7 @@ extension TransferCoordinator {
                     return
                 }
             }
+            guard !Task.isCancelled, outgoing[fileId]?.sender === sender else { return }
             outgoing.removeValue(forKey: fileId)
             if activeOutgoingCall[entry.callId] == fileId {
                 activeOutgoingCall[entry.callId] = nil
@@ -55,7 +56,7 @@ extension TransferCoordinator {
     }
 
     func failOutgoing(fileId: String, callId: String, reason: TransferError) {
-        outgoing.removeValue(forKey: fileId)
+        guard outgoing.removeValue(forKey: fileId) != nil else { return }
         if activeOutgoingCall[callId] == fileId {
             activeOutgoingCall[callId] = nil
         }
@@ -72,16 +73,20 @@ extension TransferCoordinator {
             return
         }
         let state = await entry.receiver.state
+        // The actor may have processed another chunk or cancellation while
+        // reading the receiver state. Claim terminal handling exactly once.
+        guard state.isTerminal, incoming[fileIdHex]?.receiver === entry.receiver else { return }
+        incoming.removeValue(forKey: fileIdHex)
+        terminalIncoming[fileIdHex] = entry.callId
         guard case .completed = state else {
             if case let .failed(error) = state {
-                incoming.removeValue(forKey: fileIdHex)
                 eventsContinuation.yield(
                     .failed(callId: entry.callId, fileId: fileIdHex, reason: error)
                 )
             }
             return
         }
-        incoming.removeValue(forKey: fileIdHex)
+        let peer = peers[entry.callId] ?? ""
         let manifest = entry.receiver.manifest
         // Keep the verified bytes: this device and the peer's are the only
         // places they exist, and the bubble opens them from here.
@@ -96,25 +101,28 @@ extension TransferCoordinator {
             sha256: manifest.sha256Hex,
             transport: .p2p
         )
-        await recordCompletion(completed, to: peers[entry.callId] ?? "")
+        await recordCompletion(completed, to: peer)
         eventsContinuation.yield(.completed(completed))
     }
 
     // MARK: - Shared plumbing
 
-    func stop(fileId: String, callId: String, announce: Bool) async {
-        if var entry = outgoing[fileId] {
-            await entry.sender?.cancel()
-            entry.task?.cancel()
-            entry.task = nil
-            outgoing.removeValue(forKey: fileId)
-            if activeOutgoingCall[callId] == fileId {
-                activeOutgoingCall[callId] = nil
-            }
+    func discardOutgoing(fileId: String) async {
+        guard let entry = outgoing.removeValue(forKey: fileId) else { return }
+        if activeOutgoingCall[entry.callId] == fileId {
+            activeOutgoingCall[entry.callId] = nil
         }
+        entry.task?.cancel()
+        await entry.sender?.cancel()
+    }
+
+    func stop(fileId: String, callId: String, announce: Bool) async {
+        await discardOutgoing(fileId: fileId)
         // A receiver removed here simply goes away: a cancel before
         // completion records nothing.
-        incoming.removeValue(forKey: fileId)
+        if let entry = incoming.removeValue(forKey: fileId) {
+            terminalIncoming[fileId] = entry.callId
+        }
         if announce {
             eventsContinuation.yield(.cancelled(callId: callId, fileId: fileId))
         }

@@ -173,6 +173,24 @@ final class TransferCoordinatorTests: XCTestCase {
         XCTAssertTrue(recorder.envelopes.isEmpty, "a cancelled transfer records nothing")
     }
 
+    func test_empty_file_offer_completes_once() async throws {
+        let digest = sha256Hex(Data())
+        let pair = try makePair(uploadReply: digest, size: 0)
+        await pair.receiver.bindPeer(callId: callId, peer: peer)
+        let manifest = HRLFileManifest.make(name: "empty.txt", size: 0, sha256Hex: digest, chunkSize: 0)
+        let body = HRLFileOffer(callId: callId, fileId: String(repeating: "a", count: 32), manifest: manifest)
+        let offer = envelope(HRLTypes.fileOffer, bodyJSON: body.bodyJSON)
+
+        await pair.receiver.handle(.envelope(offer))
+        await pair.receiver.handleInboundFrame(Data(offer.wireJSON.utf8))
+
+        XCTAssertEqual(pair.receiverRecorder.envelopes.count, 1)
+        let message = try HRLMsgSend.from(bodyJSON: XCTUnwrap(pair.receiverRecorder.envelopes.first).bodyJSON)
+        let file = try XCTUnwrap(message.file)
+        XCTAssertEqual(file.size, 0)
+        XCTAssertEqual(file.sha256, digest)
+    }
+
     /// Plan test name: test_completed_transfer_recorded_as_message
     func test_completed_transfer_recorded_as_message() async throws {
         let contents = randomBytes(1000)
