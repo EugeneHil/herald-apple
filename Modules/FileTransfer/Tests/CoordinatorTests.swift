@@ -190,6 +190,7 @@ final class TransferCoordinatorTests: XCTestCase {
         XCTAssertEqual(file.size, 0)
         XCTAssertEqual(file.sha256, digest)
     }
+
     /// Plan test name: test_completed_transfer_recorded_as_message
     func test_completed_transfer_recorded_as_message() async throws {
         let contents = randomBytes(1000)
