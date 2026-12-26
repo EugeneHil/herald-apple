@@ -108,14 +108,22 @@ final class SessionGraph {
     /// parity with the coordinator's event loop.
     private let split: SignalingEventSplit
 
+    /// The messaging and transfer signaling branches, subscribed at
+    /// assembly construction (F1): start() consumes exactly these streams,
+    /// so every envelope the server pushed at connect - already buffered
+    /// inside them - reaches the services in order.
+    let signalingBranches: SessionSignalingBranches
+
     /// The messaging-events multiplexer: a fresh conversation branch per
     /// selection (each AsyncStream has exactly one consumer).
     private let messagingEventsMultiplexer: EventMultiplexer<MessagingEvent>
     /// The transfer-events multiplexer: the conversation branch per
     /// selection.
     private let transferEventsMultiplexer: EventMultiplexer<TransferEvent>
-    /// The signaling-events multiplexer: the transfers branch (the
-    /// coordinator's copy comes from the ForegroundWebSocketSource split).
+    /// The signaling-events multiplexer: retained for its pump - consuming
+    /// the client's stream is what keeps the connect loop alive; the
+    /// session loops read the pre-subscribed branches (F1) instead of
+    /// subscribing here.
     private let signalingEventsMultiplexer: EventMultiplexer<SignalingEvent>
     /// The engine data-channel multiplexers (coordinator + transfers).
     private let dataChannelMessagesMultiplexer: EventMultiplexer<Data>
@@ -142,6 +150,7 @@ final class SessionGraph {
         settingsViewModel: SettingsViewModel,
         callViewModel: CallViewModel,
         split: SignalingEventSplit,
+        signalingBranches: SessionSignalingBranches,
         messagingEventsMultiplexer: EventMultiplexer<MessagingEvent>,
         transferEventsMultiplexer: EventMultiplexer<TransferEvent>,
         signalingEventsMultiplexer: EventMultiplexer<SignalingEvent>,
@@ -164,6 +173,7 @@ final class SessionGraph {
         self.settingsViewModel = settingsViewModel
         self.callViewModel = callViewModel
         self.split = split
+        self.signalingBranches = signalingBranches
         self.messagingEventsMultiplexer = messagingEventsMultiplexer
         self.transferEventsMultiplexer = transferEventsMultiplexer
         self.signalingEventsMultiplexer = signalingEventsMultiplexer
@@ -194,9 +204,12 @@ final class SessionGraph {
     /// branches, the data-channel pumps, and the layout watcher.
     func start(layoutBranch: AsyncStream<CallState>) {
         coordinator.start()
-        loops.append(Task { await messaging.run(signalingEventsMultiplexer.subscribe()) })
+        // F1: these are the branches subscribed at assembly construction -
+        // anything the server pushed at connect is already buffered inside
+        // them; subscribing here (the old wiring) would miss that window.
+        loops.append(Task { await messaging.run(signalingBranches.messaging) })
         loops.append(Task { [transfers] in
-            for await event in signalingEventsMultiplexer.subscribe() {
+            for await event in signalingBranches.transfers {
                 await transfers.handle(event)
             }
         })

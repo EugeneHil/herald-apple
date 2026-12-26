@@ -37,6 +37,37 @@ final class EventFanoutTests: XCTestCase {
         XCTAssertEqual(receivedSecond, [1, 2])
     }
 
+    func test_multiplexer_does_not_replay_news_to_a_late_branch() async {
+        // F1 (2026-12-22 rehearsal): an element the pump already consumed
+        // before a branch subscribed is news — the multiplexer replays
+        // state (replayLatestWhere) only. The composition must therefore
+        // subscribe every branch before the source can produce anything:
+        // this is the contract the session signaling branches rely on.
+        let (source, sourceContinuation) = AsyncStream.makeStream(of: Int.self, bufferingPolicy: .unbounded)
+        let multiplexer = EventMultiplexer(source)
+
+        // A branch that is definitely being served: its element proves the
+        // pump consumed the element before the late branch subscribes.
+        let early = multiplexer.subscribe()
+        sourceContinuation.yield(1)
+        var consumed: [Int] = []
+        for await element in early {
+            consumed.append(element)
+            break
+        }
+        XCTAssertEqual(consumed, [1], "the pump served the early branch")
+
+        let late = multiplexer.subscribe()
+        sourceContinuation.yield(2)
+        sourceContinuation.finish()
+
+        var received: [Int] = []
+        for await element in late {
+            received.append(element)
+        }
+        XCTAssertEqual(received, [2], "news consumed before subscribe is not replayed")
+    }
+
     func test_multiplexer_detached_branch_does_not_starve_the_rest() async {
         let (source, sourceContinuation) = AsyncStream.makeStream(of: Int.self, bufferingPolicy: .unbounded)
         let multiplexer = EventMultiplexer(source)
