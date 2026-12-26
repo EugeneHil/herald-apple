@@ -249,13 +249,12 @@ public final class ConversationViewModel {
         // when the watermark was advanced — not the message's own (which
         // made "Sent 23:28" read like a duplicate and "Read 23:28" a
         // wrong time). "Sent" has no receipt yet: the message time.
-        let receiptTime: String?
-        if read {
-            receiptTime = snapshot?.readAtMs.map { labeler.label(for: $0) }
+        let receiptTime: String? = if read {
+            snapshot?.readAtMs.map { labeler.label(for: $0) }
         } else if delivered {
-            receiptTime = snapshot?.deliveredAtMs.map { labeler.label(for: $0) }
+            snapshot?.deliveredAtMs.map { labeler.label(for: $0) }
         } else {
-            receiptTime = nil
+            nil
         }
         let shown = receiptTime ?? messageTime
         return ConversationReceipt(
