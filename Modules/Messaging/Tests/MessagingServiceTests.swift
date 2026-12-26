@@ -253,38 +253,6 @@ final class MessagingServiceTests: XCTestCase {
         XCTAssertEqual(history.first?.text, "mine")
     }
 
-    // MARK: - Opening a conversation (read receipts)
-
-    func test_open_marks_read_up_to_highest() async throws {
-        let store = try Fixtures.inMemoryStore()
-        let conversation = ConversationKey.key(alice, bob)
-        for (index, seq) in [Int64(1), 2, 3].enumerated() {
-            _ = await store.append(Fixtures.message(
-                id: "o-\(index)", conversation: conversation, from: bob, to: alice, seq: seq
-            ))
-        }
-        // Alice's own outgoing message shares the conversation: opening
-        // must read the incoming side without marking the peer as having
-        // read it (the false-Read bug, the rehearsal's 5th finding).
-        _ = await store.append(Fixtures.message(
-            id: "o-mine", conversation: conversation, from: alice, to: bob, seq: 4
-        ))
-        let signaling = SignalingSendingFake()
-        let service = makeService(store: store, signaling: signaling)
-
-        try await service.open(conversation: conversation)
-
-        let myRead = await store.myReadSeq(conversation: conversation)
-        XCTAssertEqual(myRead, 4, "opening reads everything up to the highest seq")
-        let ownReceipt = await store.peerReceipt(messageId: "o-mine")
-        XCTAssertEqual(ownReceipt?.read, false, "opening must not mark the peer as having read")
-        XCTAssertEqual(ownReceipt?.delivered, false)
-        let sent = signaling.envelopes
-        XCTAssertEqual(sent.first?.type, HRLTypes.msgAckRead)
-        let body = try? HRLMsgAck.from(bodyJSON: sent.first?.bodyJSON ?? "")
-        XCTAssertEqual(body?.uptoSeq, 4)
-    }
-
     // MARK: - Surfacing (presence, session errors)
 
     func test_presence_and_session_error_surfaced() async throws {
@@ -338,5 +306,79 @@ final class MessagingServiceTests: XCTestCase {
         XCTAssertTrue(sawOnline, "a connect must surface as online again")
 
         run.cancel()
+    }
+}
+
+/// Opening a conversation (read receipts): the ack covers every earlier
+/// seq, so the watermark it carries must stay inside what this device
+/// actually received.
+final class MessagingServiceOpenTests: XCTestCase {
+    private let alice = "alice"
+    private let bob = "bob"
+
+    private func makeService(
+        store: MessageStore,
+        signaling: SignalingSendingFake = SignalingSendingFake()
+    ) -> MessagingService {
+        MessagingService(
+            localUser: alice,
+            store: store,
+            outbox: Outbox(),
+            signaling: signaling
+        )
+    }
+
+    func test_open_marks_read_up_to_highest() async throws {
+        let store = try Fixtures.inMemoryStore()
+        let conversation = ConversationKey.key(alice, bob)
+        for (index, seq) in [Int64(1), 2, 3].enumerated() {
+            _ = await store.append(Fixtures.message(
+                id: "o-\(index)", conversation: conversation, from: bob, to: alice, seq: seq
+            ))
+        }
+        // Alice's own outgoing message shares the conversation: opening
+        // must read the incoming side without marking the peer as having
+        // read it (the false-Read bug, the rehearsal's 5th finding).
+        _ = await store.append(Fixtures.message(
+            id: "o-mine", conversation: conversation, from: alice, to: bob, seq: 4
+        ))
+        let signaling = SignalingSendingFake()
+        let service = makeService(store: store, signaling: signaling)
+
+        try await service.open(conversation: conversation)
+
+        let myRead = await store.myReadSeq(conversation: conversation)
+        XCTAssertEqual(myRead, 4, "opening reads everything up to the highest seq")
+        let ownReceipt = await store.peerReceipt(messageId: "o-mine")
+        XCTAssertEqual(ownReceipt?.read, false, "opening must not mark the peer as having read")
+        XCTAssertEqual(ownReceipt?.delivered, false)
+        let sent = signaling.envelopes
+        XCTAssertEqual(sent.first?.type, HRLTypes.msgAckRead)
+        let body = try? HRLMsgAck.from(bodyJSON: sent.first?.bodyJSON ?? "")
+        XCTAssertEqual(body?.uptoSeq, 4)
+    }
+
+    func test_open_acks_only_the_contiguous_received_run() async throws {
+        // F3 (2026-12-22 rehearsal, false Read): seqs 1–2 never arrived, 3
+        // did. Opening must not ack read past the highest CONTIGUOUS
+        // received seq — the ack covers earlier messages too, so the peer
+        // would see Read on messages this device never received.
+        let store = try Fixtures.inMemoryStore()
+        let conversation = ConversationKey.key(alice, bob)
+        _ = await store.append(Fixtures.message(
+            id: "o-late", conversation: conversation, from: bob, to: alice, seq: 3
+        ))
+        let signaling = SignalingSendingFake()
+        let service = makeService(store: store, signaling: signaling)
+
+        try await service.open(conversation: conversation)
+
+        let acks = signaling.envelopes.filter { $0.type == HRLTypes.msgAckRead }
+        XCTAssertTrue(
+            acks.isEmpty,
+            "nothing contiguous received: no read ack may go out, got \(acks.count)"
+        )
+        let myRead = await store.myReadSeq(conversation: conversation)
+        XCTAssertEqual(myRead, 0, "the read watermark must not pass a gap")
     }
 }

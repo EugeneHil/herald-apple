@@ -211,12 +211,15 @@ public actor MessagingService {
 
     /// The UI opened a conversation: read everything (the my-read
     /// watermark — the peer's receipt watermarks stay untouched) and tell
-    /// the peer.
+    /// the peer. The watermark is the highest CONTIGUOUS received seq
+    /// (F3, 2026-12-22 rehearsal): the ack covers every earlier seq, so
+    /// acking up to the highest merely seen would mark messages this
+    /// device never received as Read.
     public func open(conversation: String) async throws {
-        let highest = await store.highestSeq(conversation: conversation)
-        guard highest > 0 else { return }
-        await store.markMyRead(conversation: conversation, uptoSeq: highest)
-        await send(HRLMsgAck(conversation: conversation, uptoSeq: highest), type: HRLTypes.msgAckRead)
+        let contiguous = await store.highestContiguousSeq(conversation: conversation)
+        guard contiguous > 0 else { return }
+        await store.markMyRead(conversation: conversation, uptoSeq: contiguous)
+        await send(HRLMsgAck(conversation: conversation, uptoSeq: contiguous), type: HRLTypes.msgAckRead)
     }
 
     // MARK: - Envelope plumbing
