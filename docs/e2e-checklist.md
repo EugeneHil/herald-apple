@@ -3,6 +3,22 @@
 > Prepared ahead of Task 14 (LNK-40); outcomes are recorded on the devices at
 > LNK-41 (Task 15) and committed to this file there.
 
+> **Simulator rehearsal outcomes (owner-led, 2026-12-22 21:56–23:45; run notes
+> with file/line pointers in `~/herald-local/evidence/rehearsal-2026-12-22/`).**
+> Item 1 PASS (after trimming the invite link). Items 2 and 7 FAIL in the
+> relaunch form — the connect-time backlog was lost in the app's startup window
+> (F1) — and PASS in the reconnect form. Item 7 also FAIL above 1 MiB: the
+> server dropped uploads over Beast's header-time body limit (F8). The same run
+> surfaced the in-memory message store (F2 — history empty after every
+> relaunch), false Read (F3 — acks covered never-received seqs), the invite
+> link's trailing newline (F4 — 403 invalid_invite), the receipt line showing
+> the message time (F6 — "Read 23:28" for a message read at 23:37), and the
+> Xcode 27 Simulator.app replacement (F5 — Device Hub, runbook §2 step 6).
+> F1–F4, F6 and F8 are fixed on `develop` in the 2026-12-26 idle run
+> (herald-apple #53 F1, #54 F3, #55 F4, #56 F2, #57 F6; herald-server #39 F8,
+> #41 the server half of F4, #40 tidy). The rows below stay unticked until a
+> re-verified run on the refreshed environment ticks them.
+
 The app-side rows of the v0.1 acceptance scenario (design spec §10, items
 1–10), complementing the server-side page in
 `herald-server/docs/e2e-checklist.md` (items 1, 2, 7, 8, 9). Every row states
