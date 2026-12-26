@@ -161,8 +161,13 @@ extension SessionGraph {
         let tokens = KeychainTokenStore()
         let transport = PinnedHTTPClient(expectedPin: config.pin)
         let outbox = Outbox()
+        // F2: the store lives on disk under Application Support (the
+        // ReceivedFileStore.live() location's sibling). An in-memory store
+        // empties on every relaunch, and the history cannot be re-fetched:
+        // the client syncs only conversations it already has and the
+        // server replays only above the delivered watermark.
         // Fail-soft: an unopenable store cannot back chats or messaging.
-        guard let store = try? MessageStore() else {
+        guard let store = try? MessageStore(path: messagesStorePath()) else {
             return nil
         }
         let signaling = SignalingClient(
@@ -359,5 +364,17 @@ extension SessionGraph {
             return true
         }
         return false
+    }
+
+    /// The on-disk message store's location (F2): Application Support's
+    /// Herald directory — the ReceivedFileStore.live() directory's
+    /// sibling — falling back to a temporary directory when the sandbox
+    /// provides none. The directory is created on demand.
+    private static func messagesStorePath() -> String {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        let directory = support.appendingPathComponent("Herald", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory.appendingPathComponent("messages.sqlite3", isDirectory: false).path
     }
 }
