@@ -15,6 +15,7 @@
 
 import XCTest
 
+@MainActor
 final class HeraldUIRehearsalTests: XCTestCase {
     private enum Environment {
         static var inviteLink: String? {
