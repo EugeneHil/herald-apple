@@ -83,4 +83,16 @@ final class InviteLinkTests: XCTestCase {
             .failure(.notAHeraldLink)
         )
     }
+
+    // MARK: - F4 (2026-12-22 rehearsal): the pasted link is not trimmed
+
+    func test_invite_link_tolerates_surrounding_whitespace() {
+        // A link copied from a terminal carries a trailing newline; the
+        // parse must trim it instead of answering notAHeraldLink (the
+        // onboarding showed the invite-invalid state for a valid link).
+        let link = "herald://join?host=server.example&port=8443&pin=a+b/c=&code=K7Q2W9"
+        XCTAssertEqual(InviteLink.parse("\n" + link), InviteLink.parse(link))
+        XCTAssertEqual(InviteLink.parse(link + "\n"), InviteLink.parse(link))
+        XCTAssertEqual(InviteLink.parse("  " + link + "  \n"), InviteLink.parse(link))
+    }
 }

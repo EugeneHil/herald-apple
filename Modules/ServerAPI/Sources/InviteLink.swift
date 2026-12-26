@@ -24,7 +24,11 @@ public struct InviteLink: Equatable, Sendable {
     public let code: String
 
     public static func parse(_ raw: String) -> Result<InviteLink, InviteLinkError> {
-        guard let components = URLComponents(string: raw),
+        // F4: a link copied from a terminal normally carries a trailing
+        // newline (and paste can add spaces) — trim it before parsing,
+        // the components themselves stay exact.
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let components = URLComponents(string: trimmed),
               components.scheme == "herald",
               components.host == "join"
         else {
