@@ -62,11 +62,14 @@ final class StorePersistenceTests: XCTestCase {
 
     /// The composition's store path (Application Support, the fix's
     /// location) — removed so the test starts and ends with no store.
+    /// All three files must go together: deleting only the WAL and SHM
+    /// sidecars of a WAL-mode database leaves a schema-less main file
+    /// that the next open cannot read (SQLite disk I/O error).
     private static func removeStoreFiles() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         guard let dir = support?.appendingPathComponent("Herald", isDirectory: true) else { return }
-        for suffix in ["messages.sqlite3", "-wal", "-shm"] {
-            try? FileManager.default.removeItem(at: dir.appendingPathComponent("messages.sqlite3" + suffix))
+        for name in ["messages.sqlite3", "messages.sqlite3-wal", "messages.sqlite3-shm"] {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
         }
     }
 }
