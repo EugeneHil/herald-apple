@@ -32,48 +32,6 @@ public struct FileMeta: Codable, Equatable, Sendable {
     }
 }
 
-/// One persisted chat message. `conversation` is the server-agreed
-/// ConversationKey; `seq` is the server-assigned sequence number.
-public struct StoredMessage: Equatable, Sendable {
-    public let id: String
-    public let conversation: String
-    public let from: String
-    public let to: String
-    public let text: String?
-    public let file: FileMeta?
-    public let seq: Int64
-    public let ts: Int64
-
-    public init(
-        id: String,
-        conversation: String,
-        from: String,
-        to: String,
-        text: String?,
-        file: FileMeta?,
-        seq: Int64,
-        ts: Int64
-    ) {
-        self.id = id
-        self.conversation = conversation
-        self.from = from
-        self.to = to
-        self.text = text
-        self.file = file
-        self.seq = seq
-        self.ts = ts
-    }
-}
-
-/// The peer's receipt snapshot for one of this device's OUTGOING messages
-/// (mirrors the core's HRLReceiptState) — the Sent/Delivered/Read line
-/// under an outgoing bubble. The incoming direction's progress is
-/// `myReadSeq(conversation:)`.
-public struct ReceiptState: Equatable, Sendable {
-    public let delivered: Bool
-    public let read: Bool
-}
-
 public actor MessageStore {
     private let queue: DatabaseQueue
 
@@ -93,7 +51,9 @@ public actor MessageStore {
     CREATE TABLE IF NOT EXISTS conversation_receipts (
         conversation TEXT PRIMARY KEY NOT NULL,
         peer_delivered_seq INTEGER NOT NULL DEFAULT 0,
+        peer_delivered_ts INTEGER NOT NULL DEFAULT 0,
         peer_read_seq INTEGER NOT NULL DEFAULT 0,
+        peer_read_ts INTEGER NOT NULL DEFAULT 0,
         my_read_seq INTEGER NOT NULL DEFAULT 0
     );
     """
@@ -119,7 +79,8 @@ public actor MessageStore {
             if try db.tableExists("conversation_receipts") {
                 let names = try Set(db.columns(in: "conversation_receipts").map(\.name))
                 let expected: Set = [
-                    "conversation", "peer_delivered_seq", "peer_read_seq", "my_read_seq"
+                    "conversation", "peer_delivered_seq", "peer_delivered_ts",
+                    "peer_read_seq", "peer_read_ts", "my_read_seq"
                 ]
                 if names != expected {
                     try db.execute(sql: "DROP TABLE conversation_receipts")
@@ -214,16 +175,23 @@ public actor MessageStore {
 
     /// Advances the PEER's delivered watermark (msg.ack-delivered from the
     /// peer: they received this device's outgoing messages); lower values
-    /// are ignored.
-    public func markPeerDelivered(conversation: String, uptoSeq: Int64) {
-        markPeer(conversation: conversation, uptoSeq: uptoSeq, isRead: false)
+    /// are ignored. `atMs` is the receipt time the UI lines carry (F6);
+    /// the default 0 keeps a call site that cannot know it — the line
+    /// then falls back to the message time.
+    public func markPeerDelivered(
+        conversation: String, uptoSeq: Int64, atMs: Int64 = 0
+    ) {
+        markPeer(conversation: conversation, uptoSeq: uptoSeq, atMs: atMs, isRead: false)
     }
 
     /// Advances the PEER's read watermark (msg.ack-read: they read this
     /// device's outgoing messages), delivered along with it; lower values
     /// are ignored. Never touches this device's own read watermark.
-    public func markPeerRead(conversation: String, uptoSeq: Int64) {
-        markPeer(conversation: conversation, uptoSeq: uptoSeq, isRead: true)
+    /// `atMs` is the receipt time the UI lines carry (F6).
+    public func markPeerRead(
+        conversation: String, uptoSeq: Int64, atMs: Int64 = 0
+    ) {
+        markPeer(conversation: conversation, uptoSeq: uptoSeq, atMs: atMs, isRead: true)
     }
 
     /// Advances this device's own read watermark for the conversation's
@@ -251,7 +219,9 @@ public actor MessageStore {
         struct Snapshot {
             let seq: Int64
             let deliveredSeq: Int64
+            let deliveredTs: Int64
             let readSeq: Int64
+            let readTs: Int64
         }
         // Typed closure pins the synchronous GRDB overload (the async one
         // would need `await` and has no place in an actor method).
@@ -261,7 +231,9 @@ public actor MessageStore {
                 sql: """
                 SELECT m.seq AS seq,
                        COALESCE(c.peer_delivered_seq, 0) AS delivered_seq,
-                       COALESCE(c.peer_read_seq, 0) AS read_seq
+                       COALESCE(c.peer_delivered_ts, 0) AS delivered_ts,
+                       COALESCE(c.peer_read_seq, 0) AS read_seq,
+                       COALESCE(c.peer_read_ts, 0) AS read_ts
                 FROM messages m
                 LEFT JOIN conversation_receipts c ON c.conversation = m.conversation
                 WHERE m.id = ?
@@ -271,15 +243,23 @@ public actor MessageStore {
                 Snapshot(
                     seq: row["seq"] ?? 0,
                     deliveredSeq: row["delivered_seq"] ?? 0,
-                    readSeq: row["read_seq"] ?? 0
+                    deliveredTs: row["delivered_ts"] ?? 0,
+                    readSeq: row["read_seq"] ?? 0,
+                    readTs: row["read_ts"] ?? 0
                 )
             }
         }
         let snapshot: Snapshot? = (try? queue.read(fetch)) ?? nil
         guard let snapshot else { return nil }
+        // A watermark without a timestamp (0) is a row an older build
+        // wrote: the flags stay, the receipt time stays unknown.
         return ReceiptState(
             delivered: snapshot.seq <= snapshot.deliveredSeq,
-            read: snapshot.seq <= snapshot.readSeq
+            read: snapshot.seq <= snapshot.readSeq,
+            deliveredAtMs: snapshot.seq <= snapshot.deliveredSeq && snapshot.deliveredTs > 0
+                ? snapshot.deliveredTs : nil,
+            readAtMs: snapshot.seq <= snapshot.readSeq && snapshot.readTs > 0
+                ? snapshot.readTs : nil
         )
     }
 
@@ -332,63 +312,31 @@ public actor MessageStore {
         return body(history)
     }
 
-    private func markPeer(conversation: String, uptoSeq: Int64, isRead: Bool) {
+    private func markPeer(
+        conversation: String, uptoSeq: Int64, atMs: Int64, isRead: Bool
+    ) {
         _ = try? queue.write { db in
             try db.execute(
                 sql: """
                 INSERT INTO conversation_receipts
-                    (conversation, peer_delivered_seq, peer_read_seq, my_read_seq)
-                VALUES (?, ?, ?, 0)
+                    (conversation, peer_delivered_seq, peer_delivered_ts,
+                     peer_read_seq, peer_read_ts, my_read_seq)
+                VALUES (?, ?, ?, ?, ?, 0)
                 ON CONFLICT(conversation) DO UPDATE SET
                     peer_delivered_seq = MAX(peer_delivered_seq, excluded.peer_delivered_seq),
-                    peer_read_seq = MAX(peer_read_seq, excluded.peer_read_seq)
+                    peer_delivered_ts = CASE
+                        WHEN excluded.peer_delivered_seq > peer_delivered_seq
+                        THEN excluded.peer_delivered_ts ELSE peer_delivered_ts END,
+                    peer_read_seq = MAX(peer_read_seq, excluded.peer_read_seq),
+                    peer_read_ts = CASE
+                        WHEN excluded.peer_read_seq > peer_read_seq
+                        THEN excluded.peer_read_ts ELSE peer_read_ts END
                 """,
-                arguments: [conversation, uptoSeq, isRead ? uptoSeq : 0]
+                arguments: [
+                    conversation, uptoSeq, atMs,
+                    isRead ? uptoSeq : 0, isRead ? atMs : 0
+                ]
             )
         }
-    }
-}
-
-/// Raw row for the messages table; file metadata rides as base64 JSON in
-/// file_meta. Never logged.
-private struct MessageRow {
-    let message: StoredMessage
-
-    init(row: Row) {
-        let stored: String? = row["file_meta"]
-        let fileMeta: FileMeta? = stored.flatMap { encoded -> FileMeta? in
-            guard let data = Data(base64Encoded: encoded) else { return nil }
-            return try? JSONDecoder().decode(FileMeta.self, from: data)
-        }
-        message = StoredMessage(
-            id: row["id"] ?? "",
-            conversation: row["conversation"] ?? "",
-            from: row["sender"] ?? "",
-            to: row["recipient"] ?? "",
-            text: row["body_text"],
-            file: fileMeta,
-            seq: row["seq"] ?? 0,
-            ts: row["ts"] ?? 0
-        )
-    }
-}
-
-private extension StoredMessage {
-    /// The core record view of this message (for gap decisions).
-    var record: HRLMessageRecord {
-        HRLMessageRecord(
-            identifier: id,
-            from: from,
-            to: to,
-            text: text ?? "",
-            file: file.map {
-                HRLFileMeta(
-                    name: $0.name, size: $0.size, sha256: $0.sha256,
-                    transport: $0.transport, fileId: $0.fileId
-                )
-            },
-            seq: seq,
-            ts: ts
-        )
     }
 }

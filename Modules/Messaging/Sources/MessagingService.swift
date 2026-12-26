@@ -112,12 +112,12 @@ public actor MessagingService {
         case HRLTypes.msgDeliver:
             await handleDeliver(envelope)
         case HRLTypes.msgAckDelivered:
-            await handleAck(envelope) { conversation, upto in
-                await self.store.markPeerDelivered(conversation: conversation, uptoSeq: upto)
+            await handleAck(envelope) { conversation, upto, atMs in
+                await self.store.markPeerDelivered(conversation: conversation, uptoSeq: upto, atMs: atMs)
             }
         case HRLTypes.msgAckRead:
-            await handleAck(envelope) { conversation, upto in
-                await self.store.markPeerRead(conversation: conversation, uptoSeq: upto)
+            await handleAck(envelope) { conversation, upto, atMs in
+                await self.store.markPeerRead(conversation: conversation, uptoSeq: upto, atMs: atMs)
             }
         case HRLTypes.msgStored:
             await handleStored(envelope)
@@ -158,12 +158,14 @@ public actor MessagingService {
 
     private func handleAck(
         _ envelope: HRLEnvelope,
-        apply: (String, Int64) async -> Void
+        apply: (String, Int64, Int64) async -> Void
     ) async {
         guard let body = try? HRLMsgAck.from(bodyJSON: envelope.bodyJSON) else {
             return
         }
-        await apply(body.conversation, body.uptoSeq)
+        // The processing time is the receipt time the receipt lines carry
+        // (F6: the ack envelope itself has no timestamp).
+        await apply(body.conversation, body.uptoSeq, nowMs())
         eventsContinuation.yield(.receiptsUpdated(conversation: body.conversation))
     }
 

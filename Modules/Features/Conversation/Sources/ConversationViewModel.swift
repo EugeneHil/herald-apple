@@ -170,7 +170,7 @@ public final class ConversationViewModel {
             // One label for the bubble and its receipt line.
             let stamp = time.label(for: message.ts)
             let receipt: ConversationReceipt? = outgoing
-                ? await Self.receipt(for: message, store: store, time: stamp)
+                ? await Self.receipt(for: message, store: store, labeler: time, messageTime: stamp)
                 : nil
             built.append(ConversationRow(
                 id: message.id,
@@ -238,17 +238,30 @@ public final class ConversationViewModel {
     private static func receipt(
         for message: StoredMessage,
         store: MessageStore,
-        time: String
+        labeler: MessageTimeFormatter,
+        messageTime: String
     ) async -> ConversationReceipt {
         let snapshot = await store.peerReceipt(messageId: message.id)
         let delivered = snapshot?.delivered ?? false
         let read = snapshot?.read ?? false
         let word = read ? "Read" : delivered ? "Delivered" : "Sent"
+        // F6: the receipt line carries the receipt time (spec 4.7) —
+        // when the watermark was advanced — not the message's own (which
+        // made "Sent 23:28" read like a duplicate and "Read 23:28" a
+        // wrong time). "Sent" has no receipt yet: the message time.
+        let receiptTime: String? = if read {
+            snapshot?.readAtMs.map { labeler.label(for: $0) }
+        } else if delivered {
+            snapshot?.deliveredAtMs.map { labeler.label(for: $0) }
+        } else {
+            nil
+        }
+        let shown = receiptTime ?? messageTime
         return ConversationReceipt(
             delivered: delivered,
             read: read,
-            timestamp: time,
-            label: "\(word) \(time)"
+            timestamp: shown,
+            label: "\(word) \(shown)"
         )
     }
 }
