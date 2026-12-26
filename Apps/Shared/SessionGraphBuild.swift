@@ -39,12 +39,38 @@ struct GraphServices {
 /// (`search(prefix:)` over GET /api/v1/users?prefix=…, sorted ≤ 20).
 extension UsersClient: @retroactive UserSearching {}
 
+/// The signaling branches the session loops consume (F1, 2026-12-22
+/// rehearsal): subscribed synchronously at assembly construction - before
+/// the signaling client's connect loop can produce anything - so the
+/// connect-time backlog finds its consumers in place. The multiplexer
+/// replays state to late branches, never news: a branch subscribed inside
+/// start()'s tasks missed every envelope the server pushed during the
+/// startup window, which is how the backlog was lost 3/3 on the simulator.
+struct SessionSignalingBranches {
+    let messaging: AsyncStream<SignalingEvent>
+    let transfers: AsyncStream<SignalingEvent>
+
+    /// Subscribes both branches; call synchronously right after the
+    /// signaling multiplexer exists, before anything can await.
+    static func subscribed(
+        to fanout: EventMultiplexer<SignalingEvent>
+    ) -> SessionSignalingBranches {
+        SessionSignalingBranches(
+            messaging: fanout.subscribe(),
+            transfers: fanout.subscribe()
+        )
+    }
+}
+
 /// The coordinator's wiring: the fan-outs feeding it and the reporter.
 struct CoordinatorAssembly {
     let coordinator: CallCoordinator
     let missedRecorder: MissedCallRecorder
     let split: SignalingEventSplit
     let signalingFanout: EventMultiplexer<SignalingEvent>
+    /// The pre-subscribed messaging and transfer signaling branches
+    /// SessionGraph.start consumes (F1).
+    let signalingBranches: SessionSignalingBranches
     let messagesFanout: EventMultiplexer<Data>
     let statesFanout: EventMultiplexer<Bool>
 }
@@ -110,6 +136,7 @@ extension SessionGraph {
             settingsViewModel: fans.settingsViewModel,
             callViewModel: fans.callViewModel,
             split: assembly.split,
+            signalingBranches: assembly.signalingBranches,
             messagingEventsMultiplexer: fans.messagingFanout,
             transferEventsMultiplexer: fans.transferFanout,
             signalingEventsMultiplexer: assembly.signalingFanout,
@@ -229,6 +256,13 @@ extension SessionGraph {
         // split (coordinator copy + invite source) and the transfers branch.
         let signalingFanout = await EventMultiplexer(services.signaling.events)
         let split = ForegroundWebSocketSource.split(signalingFanout.subscribe())
+        // F1: the messaging and transfer branches subscribe here,
+        // synchronously - creating the multiplexer starts the client's
+        // connect loop, and a branch that arrives later only sees news
+        // published from then on. The server pushes the undelivered
+        // backlog right at connect, so the branches must already be in
+        // place before any await can let the connection establish.
+        let signalingBranches = SessionSignalingBranches.subscribed(to: signalingFanout)
 
         // The data-channel split: the coordinator reads branches through the
         // decorator; the transfers pump reads its own branches.
@@ -258,6 +292,7 @@ extension SessionGraph {
             missedRecorder: missedRecorder,
             split: split,
             signalingFanout: signalingFanout,
+            signalingBranches: signalingBranches,
             messagesFanout: messagesFanout,
             statesFanout: statesFanout
         )
