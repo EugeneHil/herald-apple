@@ -126,7 +126,9 @@ final class HeraldUIRehearsalTests: XCTestCase {
             }
             usleep(500_000)
         }
-        if count < 3 { attachConversationScreen("backlog-not-visible") }
+        if count < 3 {
+            attachConversationScreen("backlog-not-visible")
+        }
         XCTAssertGreaterThanOrEqual(
             count, 3,
             "every backlog message the peer sent while the app was closed is visible (F1)"
@@ -150,7 +152,9 @@ final class HeraldUIRehearsalTests: XCTestCase {
             }
             usleep(500_000)
         }
-        if count < 1 { attachConversationScreen("history-not-visible") }
+        if count < 1 {
+            attachConversationScreen("history-not-visible")
+        }
         XCTAssertGreaterThanOrEqual(
             count, 1,
             "the conversation history is still visible after a relaunch (F2)"
