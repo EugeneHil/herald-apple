@@ -77,7 +77,10 @@ final class HeraldUIRehearsalTests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 15), "the chats screen shows the search field")
         search.tap()
         search.typeText(peer)
-        let peerRow = app.staticTexts[peer]
+        // The result row's element type is not stable across builds (seen as a
+        // StaticText and as a Button with the same label), so match on the name.
+        let namedPeer = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", peer))
+        let peerRow = namedPeer.firstMatch
         XCTAssertTrue(peerRow.waitForExistence(timeout: 15), "the search finds the peer")
         peerRow.tap()
     }
@@ -87,6 +90,15 @@ final class HeraldUIRehearsalTests: XCTestCase {
             NSPredicate(format: "label CONTAINS %@", marker)
         )
         return bubbles.count
+    }
+
+    /// The conversation screen as the test saw it, for a post-mortem.
+    private func attachConversationScreen(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print("UI-TEST-SCREEN \(XCUIApplication().debugDescription)")
     }
 
     /// Item 1 (iOS row): register through an invite link, reach the chats.
@@ -114,6 +126,7 @@ final class HeraldUIRehearsalTests: XCTestCase {
             }
             usleep(500_000)
         }
+        if count < 3 { attachConversationScreen("backlog-not-visible") }
         XCTAssertGreaterThanOrEqual(
             count, 3,
             "every backlog message the peer sent while the app was closed is visible (F1)"
@@ -137,6 +150,7 @@ final class HeraldUIRehearsalTests: XCTestCase {
             }
             usleep(500_000)
         }
+        if count < 1 { attachConversationScreen("history-not-visible") }
         XCTAssertGreaterThanOrEqual(
             count, 1,
             "the conversation history is still visible after a relaunch (F2)"

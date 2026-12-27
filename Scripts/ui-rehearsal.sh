@@ -14,8 +14,8 @@
 #
 # Requirements: the rehearsal server already running on 8443
 # (~/herald-local/start-rehearsal.sh); the herald-server checkout beside
-# herald-apple in the workspace; one available iPhone simulator (Xcode 27:
-# boot it through Device Hub or let simctl boot it headlessly here).
+# herald-apple in the workspace; UDID=<iPhone simulator> — a throwaway one,
+# the script erases it (Xcode 27: no Simulator.app, simctl boots it headlessly).
 #
 # Invite codes and tokens live only in this script's run directory
 # (~/herald-local/ui-rehearsal) — never in a repository.
@@ -37,16 +37,21 @@ grep -q "listening" "$HOME/herald-local/logs/server-run.log" 2>/dev/null \
   || { echo "ERROR: the rehearsal server is not running - run ~/herald-local/start-rehearsal.sh first" >&2; exit 1; }
 
 mkdir -p "$RUN_DIR"
+# Result bundles of earlier runs would be read as this run's outcomes.
+rm -rf "$RUN_DIR"/DerivedData/Logs/Test/*.xcresult
 cd "$APPLE"
 
 echo "== 1. generate + build (app + UI tests) for the simulator"
 mise exec -- tuist generate --no-open
-if [ -z "$UDID" ]; then
-  UDID=$(xcrun simctl list devices available | sed -n 's/^ *iPhone[^)]* (\([0-9A-F-]*\)) (Shutdown)/\1/p' | head -1)
-fi
-[ -n "$UDID" ] || { echo "ERROR: no available iPhone simulator (create one in Device Hub)" >&2; exit 1; }
+# The simulator is a throwaway of this rehearsal: it is ERASED below, so it
+# is never picked implicitly. `simctl uninstall` is not enough — on the
+# simulator it leaves the app's Keychain item behind, and the reinstalled
+# app then lands on onboarding again after its next launch (seen 2026-12-27).
+[ -n "$UDID" ] || { echo "ERROR: pass UDID=<simulator UDID> of a throwaway iPhone (it gets erased)" >&2; exit 1; }
 echo "simulator UDID: $UDID"
-xcrun simctl boot "$UDID" 2>/dev/null || true
+xcrun simctl shutdown "$UDID" 2>/dev/null || true
+xcrun simctl erase "$UDID"
+xcrun simctl boot "$UDID"
 # The UI-test scheme: its build action builds the test target and, through
 # the dependency, the app — building the app's own scheme would leave the
 # UI-test runner unbuilt.
@@ -58,9 +63,6 @@ APP_BUNDLE="$RUN_DIR/DerivedData/Build/Products/Debug-iphonesimulator/HeraldiOS.
 [ -d "$APP_BUNDLE" ] || { echo "ERROR: app bundle missing at $APP_BUNDLE" >&2; exit 1; }
 
 echo "== 2. fresh app install"
-# Uninstall first: an install over an existing bundle keeps the container, and
-# a registered app skips the onboarding this rehearsal drives.
-xcrun simctl uninstall "$UDID" "$BUNDLE" 2>/dev/null || true
 xcrun simctl install "$UDID" "$APP_BUNDLE"
 
 # A skipped test also exits 0 (the target skips itself without the run
@@ -101,12 +103,19 @@ echo "== 4. the peer sends the backlog while the app is closed"
 xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
 PEER_CODE=$(printf '%s' "$PEER_LINK" | sed -n 's/.*[?&]code=\([^&]*\).*/\1/p')
 [ -n "$PEER_CODE" ] || { echo "ERROR: no code in the peer invite" >&2; exit 1; }
+# The server stores a send idempotently by its client id, and the driver
+# derives ids and texts from the marker: a fixed marker would replay the
+# messages of an earlier run against the same server as already-stored and
+# deliver nothing. Every run gets its own marker, shared with the UI test.
+MARKER="ui-rehearsal-$(date +%Y%m%d-%H%M%S)-$$"
 python3 "$SERVER/scripts/acceptance/peer-drive.py" \
   --port 8443 --cert "$HOME/herald-local/certs/server.crt" \
-  --code "$PEER_CODE" --user "$PEER_USER" --to "$APP_USER" --messages 3
+  --code "$PEER_CODE" --user "$PEER_USER" --to "$APP_USER" --messages 3 \
+  --marker "$MARKER"
 
 echo "== 5. scenarios 2+3: F1 (backlog visible) and F2 (history survives relaunch)"
 TEST_RUNNER_HERALD_PEER="$PEER_USER" \
+TEST_RUNNER_HERALD_BACKLOG_MARKER="$MARKER" \
 xcodebuild test-without-building \
   -workspace Herald.xcworkspace -scheme HeraldiOSUITests \
   -destination "id=$UDID" -derivedDataPath "$RUN_DIR/DerivedData" \
