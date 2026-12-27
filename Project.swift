@@ -851,6 +851,23 @@ private let macAppTests = Target.target(
     settings: .settings(base: signingSettings.merging(sharedSettings) { _, shared in shared })
 )
 
+// The iOS UI-test harness (the 2026-12-26 idle run, item 9): replays the iOS
+// half of e2e-checklist items 1, 2 and 7 against a local server without GUI
+// permissions. Additive only — no product-code change; every test skips
+// unless the orchestrator (Scripts/ui-rehearsal.sh) mints an invite and
+// passes it through the test-runner environment.
+private let iosUITests = Target.target(
+    name: "HeraldiOSUITests",
+    destinations: [.iPhone],
+    product: .uiTests,
+    bundleId: "io.github.eugenehil.herald.HeraldiOSUITests",
+    deploymentTargets: .iOS("18.0"),
+    infoPlist: .default,
+    sources: ["Apps/HeraldiOSUITests/**"],
+    dependencies: [.target(name: "HeraldiOS")],
+    settings: .settings(base: signingSettings.merging(sharedSettings) { _, shared in shared })
+)
+
 let project = Project(
     name: "Herald",
     targets: [
@@ -903,6 +920,7 @@ let project = Project(
         callMacTests,
         iosAppTests,
         macAppTests,
+        iosUITests,
     ],
     schemes: [
         // One scheme per CoreBridge test target so both platforms can be
@@ -1089,6 +1107,13 @@ let project = Project(
         .scheme(
             name: "HeraldMac",
             buildAction: .buildAction(targets: ["HeraldMac"])
+        ),
+        // The UI-test harness (the 2026-12-26 idle run, item 9): .uiTests
+        // targets get no auto scheme, this one is declared explicitly.
+        .scheme(
+            name: "HeraldiOSUITests",
+            buildAction: .buildAction(targets: ["HeraldiOSUITests"]),
+            testAction: .targets(["HeraldiOSUITests"])
         ),
     ]
 )
