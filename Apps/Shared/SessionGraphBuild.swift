@@ -20,7 +20,7 @@ import Signaling
 /// The long-lived services one session runs on (no UI objects).
 struct GraphServices {
     let apiBase: URL
-    let tokens: KeychainTokenStore
+    let tokens: any TokenStoring
     let transport: PinnedHTTPClient
     let outbox: Outbox
     let store: MessageStore
@@ -158,7 +158,7 @@ extension SessionGraph {
         else {
             return nil
         }
-        let tokens = KeychainTokenStore()
+        let tokens = LaunchTokenStore.store()
         let transport = PinnedHTTPClient(expectedPin: config.pin)
         let outbox = Outbox()
         // F2: the store lives on disk under Application Support (the
@@ -232,7 +232,7 @@ extension SessionGraph {
     private static func makeEngine(
         apiBase: URL,
         transport: PinnedHTTPClient,
-        tokens: KeychainTokenStore
+        tokens: any TokenStoring
     ) async -> DefaultCallEngine {
         let turn = try? await TurnClient(baseURL: apiBase, transport: transport, tokens: tokens)
             .credentials()

@@ -123,7 +123,7 @@ final class RootState {
     private func makeOnboarding() -> OnboardingViewModel {
         OnboardingViewModel(
             register: RegisterService(transport: InvitePinnedTransport(box: inviteBox)),
-            tokens: KeychainTokenStore(),
+            tokens: LaunchTokenStore.store(isRunningUnderTestHost: RootState.isRunningUnderTestHost),
             configStore: configStore
         )
     }
