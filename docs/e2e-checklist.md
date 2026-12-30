@@ -16,8 +16,16 @@
 > Xcode 27 Simulator.app replacement (F5 — Device Hub, runbook §2 step 6).
 > F1–F4, F6 and F8 are fixed on `develop` in the 2026-12-26 idle run
 > (herald-apple #53 F1, #54 F3, #55 F4, #56 F2, #57 F6; herald-server #39 F8,
-> #41 the server half of F4, #40 tidy). The rows below stay unticked until a
-> re-verified run on the refreshed environment ticks them.
+> #41 the server half of F4, #40 tidy).
+
+> **VPS update.** The VPS now runs herald-server `e55b2f0` with F8
+> (`1056d0a`). After restart, the server and TURN were running, HTTPS
+> responded on port 9444, and the TLS 1.3 handshake confirmed the existing
+> SPKI pin. An isolated instance of the deployed build passed a 2 MiB upload
+> and download with matching SHA-256, message delivery after restart,
+> receipts and duplicate suppression. Repeat items 1, 2 and 7 in the
+> Simulator and complete the device run before marking the rows below.
+> See the [VPS handoff](https://github.com/EugeneHil/herald-server/blob/develop/docs/PHASE-B-HANDOFF.md#f8-deployment-and-verification).
 
 The app-side rows of the v0.1 acceptance scenario (design spec §10, items
 1–10), complementing the server-side page in
@@ -131,8 +139,9 @@ lock screen); then hang up.
 
 ## Item 7 - File via server
 
-Run: force-quit the iPhone app; on the Mac send a file (≤ 100 MB, within the
-per-user quota); then open the iPhone app.
+Run: force-quit the iPhone app. On the Mac, send a 2 MiB file through the
+VPS to exercise the F8 case above 1 MiB. Check the per-user quota first.
+Wait for the upload to finish, then reopen the iPhone app.
 
 - [ ] Mac: the file bubble uploads with progress and carries the "via
       server" label; the message sits in the conversation with no
