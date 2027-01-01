@@ -79,8 +79,8 @@ final class ReceivedFileStoreTests: XCTestCase {
         // A 5-byte cap: the moved file (4 bytes) next to the two 1-byte
         // copies overflows it, so the oldest copy makes room.
         let store = ReceivedFileStore(directory: directory, maxBytes: 5)
-        let old = store.save(Data(repeating: 1, count: 1), name: "old.txt", sha256: "old")
-        let newer = store.save(Data(repeating: 2, count: 1), name: "newer.txt", sha256: "newer")
+        let old = store.save(Data(repeating: 1, count: 1), name: "old.txt", sha256: sha256Hex(Data("old".utf8)))
+        let newer = store.save(Data(repeating: 2, count: 1), name: "newer.txt", sha256: sha256Hex(Data("newer".utf8)))
         let fetched = FileManager.default.temporaryDirectory
             .appendingPathComponent("fetched-\(UUID().uuidString).bin")
         try Data("kept".utf8).write(to: fetched)
@@ -106,6 +106,68 @@ final class ReceivedFileStoreTests: XCTestCase {
             "only the name's last path component is used"
         )
         XCTAssertTrue(FileManager.default.fileExists(atPath: saved.path))
+    }
+
+    /// F1 red→green: the sha256 used to be pasted into the stored name
+    /// unsanitised (`<sha256>-<name>`), so a peer-controlled digest like
+    /// `../escape/com.evil` wrote — and first removed — outside the store.
+    /// The sentinel must survive a save that tries to traverse to it.
+    func test_a_digest_with_a_traversal_never_touches_anything_outside_the_store() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("f1-traversal-\(UUID().uuidString)", isDirectory: true)
+        let escape = root.appendingPathComponent("escape", isDirectory: true)
+        try FileManager.default.createDirectory(at: escape, withIntermediateDirectories: true)
+        let sentinel = escape.appendingPathComponent("com.evil-agent.plist")
+        try Data("keep".utf8).write(to: sentinel)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ReceivedFileStore(directory: root.appendingPathComponent("store", isDirectory: true))
+        let saved = store.save(Data("evil".utf8), name: "agent.plist", sha256: "../escape/com.evil")
+
+        XCTAssertNil(saved, "a digest that would escape the store keeps nothing")
+        XCTAssertEqual(try Data(contentsOf: sentinel), Data("keep".utf8), "the sentinel at the traversed path survived")
+    }
+
+    /// F1 red→green: only exactly 64 lowercase hex characters are a digest
+    /// this store builds a path from; anything else keeps nothing on disk.
+    func test_a_digest_that_is_not_64_lowercase_hex_is_rejected() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let store = ReceivedFileStore(directory: directory)
+        let fetched = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fetched-\(UUID().uuidString).bin")
+        try Data("x".utf8).write(to: fetched)
+        defer { try? FileManager.default.removeItem(at: fetched) }
+
+        let bad = [
+            "",
+            "ABCDEF",
+            String(repeating: "a", count: 63),
+            String(repeating: "g", count: 64),
+            String(repeating: "a", count: 65),
+            "../../escape/com.evil"
+        ]
+        for sha in bad {
+            XCTAssertNil(store.save(Data("x".utf8), name: "notes.txt", sha256: sha), sha)
+            XCTAssertNil(store.save(fileAt: fetched, name: "notes.txt", sha256: sha), sha)
+            XCTAssertNil(store.location(sha256: sha, name: "notes.txt"), sha)
+        }
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: directory.path),
+            [],
+            "nothing was written for a rejected digest"
+        )
+    }
+
+    /// A digest in the accepted shape still round-trips: what the store
+    /// keeps under it is what `location` hands back.
+    func test_a_verified_digest_still_round_trips() throws {
+        let store = ReceivedFileStore(directory: directory)
+        let sha = String(repeating: "ab", count: 32)
+
+        let saved = try XCTUnwrap(store.save(Data("report".utf8), name: "notes.txt", sha256: sha))
+
+        XCTAssertEqual(try Data(contentsOf: saved), Data("report".utf8))
+        XCTAssertEqual(store.location(sha256: sha, name: "notes.txt"), saved)
     }
 
     func test_disabled_store_keeps_nothing() {

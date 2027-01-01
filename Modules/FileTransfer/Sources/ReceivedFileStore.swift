@@ -82,7 +82,7 @@ public struct ReceivedFileStore: ReceivedFileStoring {
     /// store fits its cap again.
     @discardableResult
     public func save(_ data: Data, name: String, sha256: String) -> URL? {
-        let url = fileURL(sha256: sha256, name: name)
+        guard let url = resolvedURL(sha256: sha256, name: name) else { return nil }
         return state.inUse.withLock { inUse in
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -102,7 +102,7 @@ public struct ReceivedFileStore: ReceivedFileStoring {
     /// cannot be renamed over and is copied instead.
     @discardableResult
     public func save(fileAt file: URL, name: String, sha256: String) -> URL? {
-        let url = fileURL(sha256: sha256, name: name)
+        guard let url = resolvedURL(sha256: sha256, name: name) else { return nil }
         return state.inUse.withLock { inUse in
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -122,8 +122,10 @@ public struct ReceivedFileStore: ReceivedFileStoring {
     }
 
     public func location(sha256: String, name: String) -> URL? {
-        let url = fileURL(sha256: sha256, name: name)
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        guard let url = resolvedURL(sha256: sha256, name: name),
+              FileManager.default.fileExists(atPath: url.path)
+        else { return nil }
+        return url
     }
 
     public func retain(_ url: URL) {
@@ -191,9 +193,33 @@ public struct ReceivedFileStore: ReceivedFileStoring {
         url.standardizedFileURL.path
     }
 
-    /// `<sha256>-<name>` under the store directory.
-    private func fileURL(sha256: String, name: String) -> URL {
-        directory.appendingPathComponent("\(sha256)-\(Self.safe(name))", isDirectory: false)
+    /// Is this exactly a SHA-256 digest in its canonical shape: 64
+    /// lowercase hex characters. The digest arrives from the peer's
+    /// message (a `FileMeta.sha256` nobody validated before), so it is
+    /// never trusted as a path component before this check passes.
+    static func isValidDigest(_ sha256: String) -> Bool {
+        sha256.count == 64 && sha256.allSatisfy { char in
+            guard char.isASCII, char.unicodeScalars.count == 1,
+                  let scalar = char.unicodeScalars.first
+            else { return false }
+            switch scalar.value {
+            case 0x30 ... 0x39, 0x61 ... 0x66: return true // 0-9, a-f
+            default: return false
+            }
+        }
+    }
+
+    /// The path a verified digest and the sanitised name resolve to, nil
+    /// when the digest is not canonical or the resolution would land
+    /// outside the store directory. The standardized-prefix check is the
+    /// real boundary: it holds even if the digest rule above ever changed.
+    private func resolvedURL(sha256: String, name: String) -> URL? {
+        guard Self.isValidDigest(sha256) else { return nil }
+        let url = directory.appendingPathComponent("\(sha256)-\(Self.safe(name))", isDirectory: false)
+        guard url.standardizedFileURL.path.hasPrefix(directory.standardizedFileURL.path + "/") else {
+            return nil
+        }
+        return url
     }
 
     /// The name comes from the peer: only its last path component is used,

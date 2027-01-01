@@ -30,7 +30,14 @@ struct LiveFileReceiving: FileReceiving {
         let fetched = FileManager.default.temporaryDirectory
             .appendingPathComponent("herald-fetched-\(UUID().uuidString)", isDirectory: false)
         defer { try? FileManager.default.removeItem(at: fetched) }
-        try await server.download(fileId: file.fileId, destination: fetched, progress: progress)
+        let verified = try await server.download(fileId: file.fileId, destination: fetched, progress: progress)
+        // The header digest the bytes verified against is the sender's
+        // claim about the content; the message's own field is what this
+        // device was told it receives. They name one file or the file is
+        // refused: what arrived is not what the message declared.
+        guard verified == file.sha256 else {
+            throw TransferError.digestMismatch(expected: file.sha256, actual: verified)
+        }
         guard let kept = store.save(fileAt: fetched, name: file.name, sha256: file.sha256),
               let shown = held(kept)
         else {

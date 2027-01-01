@@ -119,7 +119,9 @@ final class ConversationKeptFileTests: XCTestCase {
         for _ in 0 ..< count {
             clock.advance(minutes: 1)
             fillers += 1
-            store.save(Data(repeating: 1, count: 8), name: "filler-\(fillers)", sha256: "f\(fillers)")
+            // A digest in the shape the store builds paths from (64
+            // lowercase hex characters), distinct per filler.
+            store.save(Data(repeating: 1, count: 8), name: "filler-\(fillers)", sha256: String(format: "%064x", fillers))
         }
     }
 
