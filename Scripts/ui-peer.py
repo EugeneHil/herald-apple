@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""The interactive peer of the iOS dialogue scenario (Scripts/ui-rehearsal.sh).
+"""The interactive peer of the iOS UI scenarios (Scripts/ui-rehearsal.sh).
 
 The server repository's peer-drive.py plays a peer that sends a backlog and
 leaves; the dialogue scenario (HeraldUIDialogueTests) needs a peer that acts
 between the app's own steps: receive what the app sent, answer, advance the
-receipt watermarks. Every step is one short-lived WebSocket session over the
+receipt watermarks. The file scenario (HeraldUIFileTests) adds the two steps
+a file takes through the server: send-file uploads bytes and records them as
+a file message, await-file waits for the app's file message, fetches the
+bytes and checks them against a digest. Every step is one short-lived WebSocket session over the
 server's audit.Client (not a fork).
 
 The UI-test runner is an iOS process and cannot spawn host processes, so the
@@ -25,6 +28,8 @@ Example:
 """
 
 import argparse
+import hashlib
+import http.client
 import importlib.util
 import json
 import os
@@ -118,6 +123,95 @@ def command_await(audit, _peer_drive, args):
         send_ack(audit, argparse.Namespace(**fields))
     return result
 
+def https(audit, args):
+    """A TLS connection to the server's HTTP API, the audit toolkit's way
+    (self-signed rehearsal certificate)."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return http.client.HTTPSConnection("127.0.0.1", args.port, context=context, timeout=15)
+
+
+def http_request(connection, token, method, path, body=None):
+    headers = {"Authorization": f"Bearer {token}"}
+    connection.request(method, path, body, headers)
+    response = connection.getresponse()
+    return response.status, dict(response.getheaders()), response.read()
+
+
+def file_bytes(marker, size):
+    """The scenario's file content, the same on both sides of a run:
+    a text repeated from the marker, cut to size (readable in a preview)."""
+    seed = f"Herald UI rehearsal file {marker}\n".encode()
+    return (seed * (size // len(seed) + 1))[:size]
+
+
+def command_send_file(audit, _peer_drive, args):
+    """Uploads the file's bytes as the peer (PUT /api/v1/files), checks the
+    server's digest, then records the file message (msg.send with file
+    metadata) - the two steps the app takes for a server-transport send."""
+    content = file_bytes(args.marker, args.size)
+    digest = hashlib.sha256(content).hexdigest()
+    connection = https(audit, args)
+    token = pathlib.Path(args.token_file).read_text().strip()
+    status, _, body = http_request(connection, token, "PUT", "/api/v1/files", content)
+    assert status == 201, f"upload answered {status}: {body[:200]!r}"
+    reply = json.loads(body)
+    assert reply["sha256"] == digest and reply["size"] == args.size, f"server digest/size mismatch: {reply}"
+    mid = f"{args.marker}-file"
+    client = connect(audit, args)
+    client.send("msg.send", dict(id=mid, to=args.to, text="", file=dict(
+        name=args.name, size=args.size, sha256=digest, transport="server", fileId=reply["fileId"])))
+    stored = client.wait("msg.stored")
+    assert stored["id"] == mid, f"unexpected stored ack: {stored['id']}"
+    held_open(client, args.linger)
+    return dict(id=mid, seq=stored["seq"], name=args.name, size=args.size, sha256=digest, fileId=reply["fileId"])
+
+
+def command_await_file(audit, _peer_drive, args):
+    """Waits for the app's file message (the name carries the text), then
+    fetches the bytes as the peer would and checks them against --sha256:
+    what the peer received is what the app picked."""
+    client = connect(audit, args)
+    deadline = time.monotonic() + args.timeout
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            fail(dict(error="file message not seen in time", contains=args.contains))
+        client.socket.settimeout(remaining)
+        try:
+            frame = client.recv()
+        except (TimeoutError, OSError):
+            continue
+        meta = frame.get("body", {}).get("message", {}).get("file") if frame["type"] == "msg.deliver" else None
+        if meta and args.contains in meta.get("name", ""):
+            break
+    message = frame["body"]["message"]
+    held_open(client, args.linger)
+    connection = https(audit, args)
+    token = pathlib.Path(args.token_file).read_text().strip()
+    status, headers, content = http_request(connection, token, "GET", f"/api/v1/files/{meta['fileId']}")
+    digest = hashlib.sha256(content).hexdigest()
+    result = dict(
+        id=message["id"],
+        seq=message["seq"],
+        sender=message["from"],
+        name=meta["name"],
+        size=meta["size"],
+        transport=meta["transport"],
+        metaSha256=meta["sha256"],
+        fetched=status,
+        fetchedBytes=len(content),
+        fetchedSha256=digest,
+        headerSha256=headers.get("X-Herald-Sha256"),
+        verified=status == 200 and digest == args.sha256 and digest == meta["sha256"] and len(content) == meta["size"],
+    )
+    if args.ack:
+        fields = dict(vars(args), level=args.ack, upto_seq=message["seq"])
+        send_ack(audit, argparse.Namespace(**fields))
+    return result
+
+
 def command_send(audit, _peer_drive, args):
     """Sends --messages texts whose ids and texts derive from the marker and
     the index (--first-index, so a later step of the same run sends new ids)."""
@@ -168,6 +262,21 @@ def build_parser():
     send.add_argument("--messages", type=int, default=1)
     send.add_argument("--first-index", type=int, default=1)
 
+    send_file = commands.add_parser("send-file", help="upload a file as the peer and record it as a file message")
+    send_file.add_argument("--user", required=True)
+    send_file.add_argument("--to", required=True)
+    send_file.add_argument("--marker", required=True)
+    send_file.add_argument("--name", required=True)
+    send_file.add_argument("--size", type=int, default=2048)
+
+    await_file = commands.add_parser("await-file", help="wait for the app's file message, fetch and verify the bytes")
+    await_file.add_argument("--user", required=True)
+    await_file.add_argument("--to", required=True)
+    await_file.add_argument("--contains", required=True)
+    await_file.add_argument("--sha256", required=True, help="the digest the fetched bytes must have")
+    await_file.add_argument("--timeout", type=float, default=20.0)
+    await_file.add_argument("--ack", choices=["delivered", "read"], help="ack the awaited message too")
+
     ack = commands.add_parser("ack", help="advance the receipt watermark")
     ack.add_argument("--user", required=True)
     ack.add_argument("--to", required=True)
@@ -187,6 +296,10 @@ def run(audit, peer_drive, args):
         return command_await(audit, peer_drive, args)
     if args.command == "send":
         return command_send(audit, peer_drive, args)
+    if args.command == "send-file":
+        return command_send_file(audit, peer_drive, args)
+    if args.command == "await-file":
+        return command_await_file(audit, peer_drive, args)
     return send_ack(audit, args)
 
 
