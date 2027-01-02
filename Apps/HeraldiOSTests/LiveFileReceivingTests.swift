@@ -170,6 +170,24 @@ final class LiveFileReceivingTests: XCTestCase {
         assertHeldUntilThePreviewEnds(shown: shown, by: receiving, store: store, file: file)
     }
 
+    /// F1 red→green: the fetched bytes used to be kept under the message's
+    /// own sha256 even when the digest the server's header verified differs
+    /// — the file was not what the sender declared and must be refused.
+    func test_a_download_whose_message_digest_differs_from_the_verified_bytes_is_refused() async throws {
+        let store = ReceivedFileStore(directory: directory)
+        let receiving = try makeReceiving(store: store)
+        let wrong = String(repeating: "cd", count: 32)
+        let declared = FileMeta(name: "notes.txt", size: 5, sha256: wrong, transport: "server", fileId: "ff01")
+
+        do {
+            _ = try await receiving.download(declared)
+            XCTFail("a digest the bytes do not verify must be refused")
+        } catch {
+            // Expected: the declared digest does not match the verified bytes.
+        }
+        XCTAssertNil(store.location(sha256: wrong, name: "notes.txt"), "nothing was kept")
+    }
+
     func test_a_copy_lost_as_it_is_taken_is_not_handed_out() throws {
         let kept = directory.appendingPathComponent("kept-notes.txt")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

@@ -303,7 +303,7 @@ final class ServerTransferTests: XCTestCase {
         download.cancel()
 
         do {
-            try await download.value
+            _ = try await download.value
             XCTFail("expected the cancelled download to throw")
         } catch is CancellationError {
             // The caller's cancellation rides through.

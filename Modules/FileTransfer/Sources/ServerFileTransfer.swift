@@ -62,18 +62,21 @@ public struct ServerFileTransfer: Sendable {
     /// is it moved onto the destination — the destination is not touched
     /// unless the bytes are verified, and nothing is left behind on any
     /// failure. A response without the header is unverifiable and therefore
-    /// an error.
-    public func download(fileId: String, destination: URL) async throws {
+    /// an error. Returns the verified header digest, so the caller can
+    /// check the file is the one its message declared.
+    @discardableResult
+    public func download(fileId: String, destination: URL) async throws -> String {
         try await download(fileId: fileId, destination: destination, progress: { _ in })
     }
 
     /// As `download(fileId:destination:)`, reporting the received bytes
-    /// under `fileId` as they arrive.
+    /// under `fileId` as they arrive; returns the verified header digest.
+    @discardableResult
     public func download(
         fileId: String,
         destination: URL,
         progress: @escaping TransferProgressReport
-    ) async throws {
+    ) async throws -> String {
         let staging = destination.deletingLastPathComponent()
             .appendingPathComponent("herald-staging-\(UUID().uuidString)", isDirectory: false)
         defer { try? FileManager.default.removeItem(at: staging) }
@@ -91,6 +94,7 @@ public struct ServerFileTransfer: Sendable {
         // move inside the destination's directory is an atomic rename.
         try? FileManager.default.removeItem(at: destination)
         try FileManager.default.moveItem(at: staging, to: destination)
+        return expected
     }
 
     private static func fileSize(_ url: URL) throws -> Int64 {
